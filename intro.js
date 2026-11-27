@@ -1,7 +1,8 @@
 // Ouverture animée (la Terre du Milieu s'éveille) + musique d'ambiance de la Comté.
 // Le navigateur n'autorise le son qu'après un geste : l'animation se termine donc par « Entrer ».
 (function () {
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Animations toujours actives : c'est une fête, et le réglage « animations réduites » de Windows les coupait.
+  const reduce = false;
 
   // ---------- Musique d'ambiance ----------
   const audio = new Audio();
