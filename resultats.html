@@ -240,9 +240,40 @@ function setMusic(file) {
   $('musicState').innerHTML = `<span class="ok">♪ ${esc(file.name || 'Musique')}</span>`;
   $('pickMusic').textContent = 'Changer';
 }
-idb.get().then((f) => { if (f) setMusic(f); });
+// La musique par défaut est gardée dans Firebase, lisible seulement par l'organisateur
+// (pas sur GitHub, qui est public). Chaque appareil la télécharge une fois puis la garde.
+const toDataUrl = (blob) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(blob); });
+const fromDataUrl = async (url, name) => { const b = await (await fetch(url)).blob(); return new File([b], name || 'Musique', { type: b.type || 'audio/mpeg' }); };
+async function loadDefaultMusic() {
+  const local = await idb.get();
+  if (local) return setMusic(local);
+  if (DEMO) return;
+  $('musicState').textContent = 'Chargement de la musique…';
+  try {
+    await authReady;
+    const s = await db.ref('media').get();
+    const m = s.val();
+    if (m && typeof m.music === 'string' && m.music.startsWith('data:audio')) {
+      const f = await fromDataUrl(m.music, m.name);
+      setMusic(f); idb.set(f);
+    } else $('musicState').textContent = 'Aucune musique choisie';
+  } catch { $('musicState').textContent = 'Aucune musique choisie'; }
+}
+loadDefaultMusic();
 $('pickMusic').onclick = () => $('musicFile').click();
-$('musicFile').onchange = () => { const f = $('musicFile').files[0]; if (f) { setMusic(f); idb.set(f); } };
+$('musicFile').onchange = async () => {
+  const f = $('musicFile').files[0];
+  if (!f) return;
+  setMusic(f); idb.set(f);
+  if (DEMO) return;
+  // Devient la musique par défaut pour tous les appareils de l'organisateur.
+  const st = $('musicState');
+  st.innerHTML = `<span class="ok">♪ ${esc(f.name)}</span> · enregistrement…`;
+  try {
+    await db.ref('media').set({ music: await toDataUrl(f), name: f.name });
+    st.innerHTML = `<span class="ok">♪ ${esc(f.name)}</span> · enregistrée par défaut`;
+  } catch { st.innerHTML = `<span class="ok">♪ ${esc(f.name)}</span> · gardée sur cet appareil seulement`; }
+};
 
 function fadeIn() {
   if (!audio.src) return;

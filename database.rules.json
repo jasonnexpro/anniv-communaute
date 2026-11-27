@@ -10,6 +10,11 @@
         ".write": "auth != null && auth.uid === $uid && newData.val() === root.child('adminSecret').val()"
       }
     },
+    "media": {
+      ".read": "auth != null && root.child('admins').child(auth.uid).exists()",
+      ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
+      "music": { ".validate": "newData.isString() && newData.val().length < 14000000" }
+    },
     "config": {
       ".read": "auth != null",
       ".write": "auth != null && root.child('admins').child(auth.uid).exists()"
