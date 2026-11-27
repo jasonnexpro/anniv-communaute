@@ -51,13 +51,15 @@ h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
 .ring-wrap svg { width: 100%; height: 100%; overflow: visible; }
 .ring-band { fill: none; stroke: url(#goldGrad); stroke-width: 34; stroke-linecap: round; stroke-dasharray: 1100; stroke-dashoffset: 1100; filter: url(#glow); }
 /* Écriture calligraphiée façon inscription de l'Anneau, en lettres de feu. */
-.ring-inscription { font-family: "Great Vibes", "Cinzel Decorative", cursive; font-size: 28px; fill: #ff3d0d; stroke: #ff3d0d; stroke-width: .7px; opacity: 0; filter: url(#fire); dominant-baseline: central; }
-.ring-spin { transform-origin: 200px 200px; }
+.ring-inscription { font-family: "Great Vibes", "Cinzel Decorative", cursive; font-size: 28px; fill: #ff3d0d; opacity: 0; dominant-baseline: central; }
+.ring-inscription.glow-layer { filter: url(#fire); fill: #ff6a1a; }
+.ring-inscription.crisp { fill: #ff2a00; stroke: #ff2a00; stroke-width: .4px; }
+.ring-spin { transform-origin: 200px 200px; will-change: transform; }
 #intro.play .ring-band { animation: draw 3.2s cubic-bezier(.6,.1,.3,1) forwards; }
 #intro.play .ring-inscription { animation: inscribe 2.2s 2.6s ease-out forwards; }
 #intro.play .ring-inner { animation: darken 2.2s 2.6s ease-out forwards; }
 @keyframes darken { to { opacity: .35; } }
-#intro.play .ring-spin { animation: spin 90s linear infinite; }
+#intro.play .ring-spin { animation: spin 240s linear infinite; }
 #intro .titles { display: flex; flex-direction: column; gap: 1.5vh; opacity: 0; transform: translateY(20px) scale(.96); }
 #intro.play .titles { animation: rise 1.6s 4.2s cubic-bezier(.2,.8,.2,1) forwards; }
 #intro h1 { font-family: var(--deco); font-size: clamp(2.2rem, 6.5vw, 6rem); line-height: 1; }
@@ -95,8 +97,8 @@ h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
 .cand.winner .portrait img, .cand.winner .portrait .blank { border: .8vh solid var(--gold-bright); font-size: 14vh; box-shadow: 0 0 60px rgba(255,200,90,.6), 0 0 140px rgba(224,102,47,.35); }
 .cand.winner .name { font-family: var(--deco); font-size: clamp(1.8rem, 4.2vw, 4rem); }
 .cand.winner .votes { color: var(--gold-bright); font-size: clamp(1.1rem, 2vw, 1.7rem); }
-.cand.winner .halo { position: absolute; inset: -9%; border-radius: 50%; border: .6vh dashed rgba(255,217,122,.7); animation: spin 18s linear infinite; }
-.cand.winner .halo.two { inset: -16%; border: .3vh solid rgba(224,102,47,.45); border-left-color: transparent; border-right-color: transparent; animation-duration: 9s; animation-direction: reverse; }
+.cand.winner .halo { position: absolute; inset: -9%; border-radius: 50%; border: .5vh dashed rgba(255,217,122,.75); animation: spin 90s linear infinite; will-change: transform; }
+.cand.winner .halo.two { inset: -16%; border: .3vh solid rgba(224,102,47,.5); border-left-color: transparent; border-right-color: transparent; animation-duration: 70s; animation-direction: reverse; }
 .cand.winner.in .portrait { animation: crown 1.6s cubic-bezier(.2,.8,.2,1); }
 @keyframes crown { 0% { transform: scale(.4) rotate(-8deg); filter: brightness(3) blur(8px); } 60% { transform: scale(1.06); filter: brightness(1.4); } 100% { transform: none; filter: none; } }
 .winners { display: flex; gap: 4vw; align-items: center; }
@@ -159,7 +161,9 @@ body.idle .tap-next { opacity: 0; }
       <circle class="ring-band" cx="200" cy="200" r="150" transform="rotate(-90 200 200)"/>
       <circle cx="200" cy="200" r="150" fill="none" stroke="#7a3a10" stroke-width="22" opacity="0" class="ring-inner"/>
       <g class="ring-spin">
-        <text class="ring-inscription"><textPath href="#inscPath" id="inscText" textLength="925" lengthAdjust="spacing">Jason c'est un BG ✦ Jason c'est un BG ✦ Jason c'est un BG ✦ Jason c'est un BG ✦</textPath></text>
+        <!-- Une lueur floue derrière, et le texte net par-dessus : il reste lisible en tournant. -->
+        <text class="ring-inscription glow-layer"><textPath href="#inscPath" textLength="925" lengthAdjust="spacing">Jason c'est un BG ✦ Jason c'est un BG ✦ Jason c'est un BG ✦ Jason c'est un BG ✦</textPath></text>
+        <text class="ring-inscription crisp"><textPath href="#inscPath" id="inscText" textLength="925" lengthAdjust="spacing">Jason c'est un BG ✦ Jason c'est un BG ✦ Jason c'est un BG ✦ Jason c'est un BG ✦</textPath></text>
       </g>
     </svg>
   </div>
