@@ -6,7 +6,7 @@
 <title>Les Résultats — La Communauté de l'Anniv'</title>
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Great+Vibes&family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
@@ -50,13 +50,14 @@ h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
 .ring-wrap { position: relative; width: min(46vh, 70vw); aspect-ratio: 1; }
 .ring-wrap svg { width: 100%; height: 100%; overflow: visible; }
 .ring-band { fill: none; stroke: url(#goldGrad); stroke-width: 34; stroke-linecap: round; stroke-dasharray: 1100; stroke-dashoffset: 1100; filter: url(#glow); }
-.ring-inscription { font-family: var(--deco); font-weight: 900; font-size: 17px; letter-spacing: 5px; fill: #ff3d0d; opacity: 0; filter: url(#fire); dominant-baseline: central; }
+/* Écriture calligraphiée façon inscription de l'Anneau, en lettres de feu. */
+.ring-inscription { font-family: "Great Vibes", "Cinzel Decorative", cursive; font-size: 28px; fill: #ff3d0d; stroke: #ff3d0d; stroke-width: .7px; opacity: 0; filter: url(#fire); dominant-baseline: central; }
 .ring-spin { transform-origin: 200px 200px; }
 #intro.play .ring-band { animation: draw 3.2s cubic-bezier(.6,.1,.3,1) forwards; }
 #intro.play .ring-inscription { animation: inscribe 2.2s 2.6s ease-out forwards; }
 #intro.play .ring-inner { animation: darken 2.2s 2.6s ease-out forwards; }
 @keyframes darken { to { opacity: .35; } }
-#intro.play .ring-spin { animation: spin 40s linear infinite; }
+#intro.play .ring-spin { animation: spin 90s linear infinite; }
 #intro .titles { display: flex; flex-direction: column; gap: 1.5vh; opacity: 0; transform: translateY(20px) scale(.96); }
 #intro.play .titles { animation: rise 1.6s 4.2s cubic-bezier(.2,.8,.2,1) forwards; }
 #intro h1 { font-family: var(--deco); font-size: clamp(2.2rem, 6.5vw, 6rem); line-height: 1; }
@@ -158,7 +159,7 @@ body.idle .tap-next { opacity: 0; }
       <circle class="ring-band" cx="200" cy="200" r="150" transform="rotate(-90 200 200)"/>
       <circle cx="200" cy="200" r="150" fill="none" stroke="#7a3a10" stroke-width="22" opacity="0" class="ring-inner"/>
       <g class="ring-spin">
-        <text class="ring-inscription"><textPath href="#inscPath" id="inscText">✦ LA COMMUNAUTÉ DE L'ANNIV' ✦ UN VOTE POUR LES DÉSIGNER TOUS ✦</textPath></text>
+        <text class="ring-inscription"><textPath href="#inscPath" id="inscText" textLength="925" lengthAdjust="spacing">Jason c'est un BG ✦ Jason c'est un BG ✦ Jason c'est un BG ✦ Jason c'est un BG ✦</textPath></text>
       </g>
     </svg>
   </div>
