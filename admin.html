@@ -24,27 +24,30 @@
 </div>
 
 <script>
+const QUESTION_SET = 2;
 const DEFAULT_QUESTIONS = [
-  'Qui mange le plus ?',
-  'Qui serait le premier à succomber au pouvoir de l\'Anneau ?',
-  'Qui se perdrait en allant au Mordor ?',
-  'Qui dort le plus ?',
-  'Qui est le plus râleur, digne d\'un nain ?',
-  'Qui a l\'âme d\'un Hobbit casanier ?',
-  'Qui ferait le meilleur roi ou la meilleure reine ?',
-  'Qui est toujours en retard, mais prétend arriver pile à l\'heure comme un magicien ?',
-  'Qui boit le plus à la taverne ?',
-  'Qui garderait un secret jusqu\'au bout ?',
-  'Qui parle le plus ?',
-  'Qui serait le meilleur archer ?',
-  'Qui partirait à l\'aventure sur un coup de tête ?',
-  'Qui prendrait un second petit-déjeuner sans hésiter ?',
-  'Qui est le plus sage de la Communauté ?',
-  'Qui pleure devant les films ?',
-  'Qui a le pire sens de l\'orientation ?',
-  'Qui organiserait la meilleure fête de la Comté ?',
-  'Qui survivrait le plus longtemps seul en Terre du Milieu ?',
-  'Qui parle tout seul, comme Gollum ?',
+  "Qui est susceptible de finir dans une émission de télé-réalité ?",
+  "Qui est susceptible de se faire virer en premier d'une soirée ?",
+  "Qui est susceptible de tomber amoureux en 24 heures ?",
+  "Qui est susceptible de mentir le plus mal ?",
+  "Qui est susceptible de survivre le mieux sur une île déserte ?",
+  "Qui est susceptible de se perdre avec un GPS ?",
+  "Qui est susceptible de survivre le plus longtemps sans téléphone ?",
+  "Qui est susceptible de garder un secret pendant seulement 10 minutes ?",
+  "Qui est susceptible de stalker son ex pendant 2 heures ?",
+  "Qui est susceptible de faire semblant d'avoir compris une conversation ?",
+  "Qui est susceptible de croire à une théorie du complot complètement absurde ?",
+  "Qui est susceptible d'être le plus mauvais colocataire ?",
+  "Qui est susceptible d'être le plus mauvais patron ?",
+  "Qui est susceptible de survivre le premier à une apocalypse ?",
+  "Qui est susceptible de survivre le dernier à une apocalypse ?",
+  "Qui est susceptible d'être le plus mauvais candidat dans Koh-Lanta ?",
+  "Qui est susceptible de dépenser tout son salaire en un week-end ?",
+  "Qui est susceptible de finir dans un fait divers insolite ?",
+  "Qui est susceptible de gagner un débat même en ayant complètement tort ?",
+  "Qui est susceptible de rire à un moment où il ne faut absolument pas rire ?",
+  "Qui est susceptible de se faire passer pour un expert en cuisine après avoir regardé deux vidéos TikTok ?",
+  "Qui est susceptible de raconter une histoire pendant 20 minutes alors qu'elle aurait pu durer 30 secondes ?",
 ];
 
 const $app = document.getElementById('app');
@@ -84,10 +87,11 @@ function renderLogin(msg) {
 function start() {
   db.ref('config').on('value', async (s) => {
     config = s.val() || {};
-    if (!config.seeded) {
-      const up = { 'config/seeded': true };
-      DEFAULT_QUESTIONS.forEach((t, i) => { up['questions/' + db.ref().push().key] = { text: t, order: i }; });
-      await db.ref().update(up);
+    // QUESTION_SET change quand la liste par défaut change : la base est alors remplacée une seule fois.
+    if (config.questionSet !== QUESTION_SET) {
+      const qs = {};
+      DEFAULT_QUESTIONS.forEach((t, i) => { qs[db.ref().push().key] = { text: t, order: i }; });
+      await db.ref().update({ questions: qs, votes: null, 'config/seeded': true, 'config/questionSet': QUESTION_SET });
     }
     draw();
   });
