@@ -223,7 +223,7 @@ function renderQuestions(m) {
   const done = questions.filter((q) => myVotes[q.id]).length;
   const n = questions.length;
   $app.innerHTML = `
-    <p class="sub">Les portes sont ouvertes. Pour chaque question, désigne qui tu crois que c'est.</p>
+    <p class="sub">Les portes de la Moria sont ouvertes. Désigne une personne par réponse.</p>
     <div class="progress">${done} / ${n} réponses</div>
     <div class="bar"><span style="width:${n ? (done / n) * 100 : 0}%"></span></div>
     ${done === n && n ? `<section class="scroll" style="text-align:center"><h2>Quête accomplie !</h2><p class="muted" style="margin:6px 0 0">Tu as répondu à tout. Tu peux encore changer d'avis en touchant une question. Les résultats seront annoncés par l'organisateur.</p></section>` : ''}
