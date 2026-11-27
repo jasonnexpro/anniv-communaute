@@ -224,3 +224,11 @@ body.intro-open { overflow: hidden; }
 
 /* Bouton son */
 .sound-btn { position: fixed; top: calc(10px + env(safe-area-inset-top)); right: max(10px, env(safe-area-inset-right)); z-index: 30; padding: 8px 12px; font-size: .85rem; background: rgba(15,20,18,.75); color: var(--gold-bright); box-shadow: inset 0 0 0 1px var(--gold); border-radius: 20px; }
+
+/* QR code en grand */
+.qr-big { position: fixed; inset: 0; z-index: 200; background: radial-gradient(ellipse at 50% 40%, #1d241b, #07090a 75%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2vh; padding: 16px max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left)); cursor: zoom-out; }
+.qr-big-title { margin: 0; font-family: var(--display); color: var(--gold-bright); font-size: clamp(1.1rem, 4vw, 2.2rem); text-align: center; text-shadow: 0 0 20px rgba(243,207,114,.4); }
+.qr-big-code { background: #fff; padding: min(3vh, 24px); border-radius: 8px; box-shadow: 0 0 0 4px var(--gold), 0 0 60px rgba(243,207,114,.35); line-height: 0; }
+.qr-big-code canvas, .qr-big-code img { width: min(78vw, 70vh) !important; height: min(78vw, 70vh) !important; image-rendering: pixelated; display: block; }
+.qr-big-url { margin: 0; color: var(--parchment-2); font-size: clamp(.9rem, 2.5vw, 1.2rem); word-break: break-all; text-align: center; }
+.qr-big-hint { margin: 0; color: #6f6656; font-size: .85rem; }

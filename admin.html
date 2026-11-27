@@ -205,8 +205,29 @@ function render() {
   </section>`;
 
   const qr = document.getElementById('qr');
-  if (window.QRCode) new QRCode(qr, { text: guestUrl, width: 160, height: 160 }); else qr.hidden = true;
+  if (window.QRCode) {
+    new QRCode(qr, { text: guestUrl, width: 160, height: 160 });
+    qr.style.cursor = 'zoom-in';
+    qr.title = 'Afficher en grand';
+    qr.onclick = () => showBigQr(guestUrl);
+  } else qr.hidden = true;
   bind(ps, qs);
+}
+
+// QR code plein écran, généré en haute définition pour être scanné de loin.
+function showBigQr(url) {
+  const ov = document.createElement('div');
+  ov.className = 'qr-big';
+  ov.innerHTML = `<p class="qr-big-title">Scanne pour rejoindre la Communauté</p>
+    <div class="qr-big-code"></div>
+    <p class="qr-big-url">${esc(url)}</p>
+    <p class="qr-big-hint">Touche l'écran pour fermer</p>`;
+  document.body.appendChild(ov);
+  new QRCode(ov.querySelector('.qr-big-code'), { text: url, width: 1200, height: 1200, correctLevel: QRCode.CorrectLevel.H });
+  const close = () => { ov.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'Escape') close(); };
+  ov.onclick = close;
+  document.addEventListener('keydown', onKey);
 }
 
 function renderResults(ps, qs, confirmBtn) {
