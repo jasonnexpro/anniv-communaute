@@ -52,7 +52,7 @@ const DEFAULT_QUESTIONS = [
 
 const $app = document.getElementById('app');
 let uid = null, config = {}, playersObj = {}, questionsObj = {}, votes = {};
-let confirming = null, tab = 'questions';
+let confirming = null, tab = 'questions', wipeNames = false;
 const players = () => sorted(playersObj);
 const questions = () => sorted(questionsObj);
 
@@ -141,6 +141,17 @@ function render() {
     }).join('')}</div>` : '<p class="muted">Ajoute les prénoms dans l\'onglet Invités.</p>'}
   </section>
 
+  <section class="scroll">
+    <div class="switch">
+      <div><h2>L'écran des résultats</h2>
+        <p class="muted" style="margin:4px 0 0">À ouvrir sur l'appareil que tu diffuses sur la télé.</p></div>
+      <div class="row">
+        <a class="btn ghost" href="resultats.html?demo" target="_blank" rel="noopener" style="text-decoration:none;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink-soft)">Répétition</a>
+        <a class="btn" href="resultats.html" target="_blank" rel="noopener" style="text-decoration:none">Ouvrir l'écran</a>
+      </div>
+    </div>
+  </section>
+
   <section class="scroll links">
     <h2>Lien pour les invités</h2>
     <code>${esc(guestUrl)}</code>
@@ -182,7 +193,16 @@ function render() {
     <p class="muted" style="font-size:.9rem;margin-top:10px">Modifie une question directement dans sa case : elle est enregistrée quand tu quittes la case.</p>
   </section>` : ''}
 
-  ${tab === 'results' ? renderResults(ps, qs, confirmBtn) : ''}`;
+  ${tab === 'results' ? renderResults(ps, qs, confirmBtn) : ''}
+
+  <section class="scroll" style="border-color:var(--ember)">
+    <h2>Tout recommencer</h2>
+    <p class="muted" style="margin:6px 0 10px">Efface les identifications, les photos et tous les votes, et referme les questions. Les questions sont conservées. Pratique pour faire des tests.</p>
+    <label class="row" style="gap:8px;margin-bottom:12px;cursor:pointer"><input type="checkbox" id="wipeNames" ${wipeNames ? 'checked' : ''}> Supprimer aussi les prénoms des invités</label>
+    ${confirming === 'wipe'
+      ? `<div class="row"><span><b>Sûr ? C'est définitif.</b></span><button class="small danger" id="wipeGo">Oui, tout recommencer</button><button class="small ghost" data-cancel>Annuler</button></div>`
+      : `<button class="danger" data-ask="wipe">Réinitialiser la partie</button>`}
+  </section>`;
 
   const qr = document.getElementById('qr');
   if (window.QRCode) new QRCode(qr, { text: guestUrl, width: 160, height: 160 }); else qr.hidden = true;
@@ -222,7 +242,7 @@ function renderResults(ps, qs, confirmBtn) {
     <h2>Les réponses de chacun</h2>
     <div class="list">${perPerson || '<p class="muted">Personne n\'a encore voté.</p>'}</div>
   </section>
-  <section class="scroll"><div class="switch"><span class="muted">Pour refaire une partie</span>${confirmBtn('reset', 'Effacer tous les votes')}</div></section>`;
+  `;
 }
 
 function bind(ps, qs) {
@@ -258,6 +278,14 @@ function bind(ps, qs) {
     const up = {}; qs.forEach((q, k) => { up[`questions/${q.id}/order`] = k; });
     up[`questions/${qs[i].id}/order`] = j; up[`questions/${qs[j].id}/order`] = i;
     run(db.ref().update(up));
+  });
+  on('#wipeNames', 'change', (el) => { wipeNames = el.checked; });
+  on('#wipeGo', 'click', () => {
+    confirming = null;
+    const up = { votes: null, 'config/open': false };
+    if (wipeNames) up.players = null;
+    else for (const p of ps) { up[`players/${p.id}/claimedBy`] = null; up[`players/${p.id}/photo`] = null; }
+    run(db.ref().update(up), 'Partie réinitialisée');
   });
   on('[data-ask]', 'click', (el) => { confirming = el.dataset.ask; render(); });
   on('[data-cancel]', 'click', () => { confirming = null; render(); });

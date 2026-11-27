@@ -1,0 +1,397 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Les Résultats — La Communauté de l'Anniv'</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+<style>
+/* Écran de cérémonie pour la télé : la nuit, l'or de l'Anneau, les braises de la forge. */
+:root {
+  --night: #07090a; --night-2: #121815; --gold: #d4a64a; --gold-bright: #ffd97a; --gold-deep: #8a6420;
+  --parchment: #efe2c4; --ember: #e0662f; --leaf: #6f8f5a;
+  --deco: "Cinzel Decorative", "Cinzel", Georgia, serif;
+  --display: "Cinzel", Georgia, serif;
+  --body: "EB Garamond", Georgia, serif;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; overflow: hidden; }
+body { background: radial-gradient(ellipse at 50% 30%, #1a1f17 0%, var(--night) 70%); color: var(--parchment); font-family: var(--body); cursor: default; }
+body.hide-cursor { cursor: none; }
+#embers { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.75) 100%); }
+.scene { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vh 5vw; gap: 3vh; }
+[hidden] { display: none !important; }
+
+h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
+.deco { font-family: var(--deco); }
+.gold-text { background: linear-gradient(180deg, #fff3c4 0%, var(--gold-bright) 35%, var(--gold) 65%, var(--gold-deep) 100%); -webkit-background-clip: text; background-clip: text; color: transparent; filter: drop-shadow(0 0 18px rgba(255,200,90,.45)); }
+
+/* ---------- Accueil ---------- */
+#start h1 { font-family: var(--deco); font-size: clamp(2rem, 6vw, 5rem); line-height: 1.05; }
+#start p { font-size: clamp(1rem, 1.8vw, 1.4rem); color: #cdbf9c; max-width: 46ch; margin: 0; }
+.btn { font-family: var(--display); font-weight: 700; letter-spacing: .08em; font-size: clamp(1rem, 1.6vw, 1.3rem); border: 0; border-radius: 4px; padding: 1em 2em; cursor: pointer; background: linear-gradient(180deg, var(--gold-bright), var(--gold)); color: #2b1f12; box-shadow: 0 4px 0 var(--gold-deep), 0 0 40px rgba(255,200,90,.35); }
+.btn.ghost { background: transparent; color: var(--parchment); box-shadow: inset 0 0 0 2px rgba(239,226,196,.5); }
+.btn:focus-visible { outline: 3px solid var(--gold-bright); outline-offset: 3px; }
+.music-row { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; justify-content: center; font-size: 1.05rem; }
+.music-row .ok { color: var(--leaf); font-weight: 600; }
+.keys { font-size: .95rem; color: #9d927a; }
+.keys kbd { font-family: var(--display); border: 1px solid #6b5f48; border-radius: 3px; padding: 1px 6px; margin: 0 2px; }
+
+/* ---------- L'Anneau (intro) ---------- */
+.ring-wrap { position: relative; width: min(46vh, 70vw); aspect-ratio: 1; }
+.ring-wrap svg { width: 100%; height: 100%; overflow: visible; }
+.ring-band { fill: none; stroke: url(#goldGrad); stroke-width: 34; stroke-linecap: round; stroke-dasharray: 1100; stroke-dashoffset: 1100; filter: url(#glow); }
+.ring-inscription { font-family: var(--deco); font-weight: 900; font-size: 17px; letter-spacing: 5px; fill: #ff3d0d; opacity: 0; filter: url(#fire); dominant-baseline: central; }
+.ring-spin { transform-origin: 200px 200px; }
+#intro.play .ring-band { animation: draw 3.2s cubic-bezier(.6,.1,.3,1) forwards; }
+#intro.play .ring-inscription { animation: inscribe 2.2s 2.6s ease-out forwards; }
+#intro.play .ring-inner { animation: darken 2.2s 2.6s ease-out forwards; }
+@keyframes darken { to { opacity: .35; } }
+#intro.play .ring-spin { animation: spin 40s linear infinite; }
+#intro .titles { display: flex; flex-direction: column; gap: 1.5vh; opacity: 0; transform: translateY(20px) scale(.96); }
+#intro.play .titles { animation: rise 1.6s 4.2s cubic-bezier(.2,.8,.2,1) forwards; }
+#intro h1 { font-family: var(--deco); font-size: clamp(2.2rem, 6.5vw, 6rem); line-height: 1; }
+#intro .sub { font-family: var(--display); letter-spacing: .3em; text-transform: uppercase; font-size: clamp(.9rem, 1.6vw, 1.3rem); color: #cdbf9c; }
+#intro .hint { opacity: 0; font-size: 1rem; color: #9d927a; }
+#intro.play .hint { animation: fade 1s 6.5s forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+@keyframes inscribe { 0% { opacity: 0; } 60% { opacity: 1; } 100% { opacity: .85; } }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes rise { to { opacity: 1; transform: none; } }
+@keyframes fade { to { opacity: 1; } }
+
+/* ---------- Question ---------- */
+#question { justify-content: flex-start; padding-top: 6vh; gap: 2vh; }
+.q-num { font-family: var(--display); letter-spacing: .4em; text-transform: uppercase; color: var(--gold); font-size: clamp(.9rem, 1.6vw, 1.4rem); }
+.q-text { font-family: var(--display); font-weight: 700; font-size: clamp(1.6rem, 3.6vw, 3.4rem); line-height: 1.15; max-width: 26ch; color: var(--parchment); text-shadow: 0 2px 20px rgba(0,0,0,.8); }
+.q-text .w { display: inline-block; opacity: 0; transform: translateY(.4em); filter: blur(6px); animation: word .7s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes word { to { opacity: 1; transform: none; filter: none; } }
+.rule { width: min(40vw, 420px); height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); transform: scaleX(0); animation: grow 1.2s .3s ease-out forwards; }
+@keyframes grow { to { transform: scaleX(1); } }
+.suspense { font-family: var(--display); color: #9d927a; letter-spacing: .2em; font-size: 1rem; opacity: 0; animation: fade 1s 1.8s forwards, pulse 2.4s 2.8s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .35; } }
+
+.podium { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; gap: 4vw; min-height: 0; }
+.cand { display: flex; flex-direction: column; align-items: center; gap: 1.2vh; opacity: 0; transform: translateY(40px) scale(.85); transition: opacity .9s ease, transform .9s cubic-bezier(.2,.8,.2,1); }
+.cand.in { opacity: 1; transform: none; }
+.cand .portrait { position: relative; width: 17vh; aspect-ratio: 1; }
+.cand .portrait img, .cand .portrait .blank { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; border: .5vh solid #6b5f48; background: var(--night-2); display: grid; place-items: center; font-family: var(--deco); font-size: 7vh; color: var(--gold); }
+.cand .name { font-family: var(--display); font-weight: 700; font-size: clamp(1rem, 2vw, 1.7rem); }
+.cand .votes { font-family: var(--display); color: #cdbf9c; font-size: clamp(.9rem, 1.5vw, 1.2rem); letter-spacing: .1em; }
+.cand .bar { width: 15vh; height: .8vh; background: rgba(255,255,255,.08); border-radius: 1vh; overflow: hidden; }
+.cand .bar span { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--gold-deep), var(--gold-bright)); transition: width 1.4s .4s cubic-bezier(.2,.8,.2,1); }
+
+.cand.winner .portrait { width: 30vh; }
+.cand.winner .portrait img, .cand.winner .portrait .blank { border: .8vh solid var(--gold-bright); font-size: 14vh; box-shadow: 0 0 60px rgba(255,200,90,.6), 0 0 140px rgba(224,102,47,.35); }
+.cand.winner .name { font-family: var(--deco); font-size: clamp(1.8rem, 4.2vw, 4rem); }
+.cand.winner .votes { color: var(--gold-bright); font-size: clamp(1.1rem, 2vw, 1.7rem); }
+.cand.winner .halo { position: absolute; inset: -9%; border-radius: 50%; border: .6vh dashed rgba(255,217,122,.7); animation: spin 18s linear infinite; }
+.cand.winner .halo.two { inset: -16%; border: .3vh solid rgba(224,102,47,.45); border-left-color: transparent; border-right-color: transparent; animation-duration: 9s; animation-direction: reverse; }
+.cand.winner.in .portrait { animation: crown 1.6s cubic-bezier(.2,.8,.2,1); }
+@keyframes crown { 0% { transform: scale(.4) rotate(-8deg); filter: brightness(3) blur(8px); } 60% { transform: scale(1.06); filter: brightness(1.4); } 100% { transform: none; filter: none; } }
+.winners { display: flex; gap: 4vw; align-items: center; }
+.winners.tie .cand.winner .portrait { width: 26vh; }
+.tie-label { font-family: var(--display); letter-spacing: .3em; text-transform: uppercase; color: var(--ember); font-size: 1.1rem; opacity: 0; transition: opacity .8s; }
+.tie-label.in { opacity: 1; }
+.no-votes { font-size: 1.6rem; color: #9d927a; font-style: italic; }
+.flash { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(circle at 50% 55%, rgba(255,230,160,.85), rgba(255,160,60,.25) 30%, transparent 60%); opacity: 0; }
+.flash.go { animation: flash 1.4s ease-out; }
+@keyframes flash { 0% { opacity: 0; } 15% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ---------- Final ---------- */
+#final h2 { font-family: var(--display); letter-spacing: .35em; text-transform: uppercase; color: var(--gold); font-size: clamp(1rem, 1.8vw, 1.5rem); }
+#final h1 { font-family: var(--deco); font-size: clamp(2rem, 5.5vw, 5rem); line-height: 1.05; }
+#final .podium { flex: 0 1 auto; align-items: flex-end; }
+.wins { font-family: var(--display); color: var(--gold-bright); font-size: clamp(1rem, 1.8vw, 1.5rem); }
+.thanks { font-style: italic; font-size: clamp(1.1rem, 2vw, 1.6rem); color: #cdbf9c; opacity: 0; }
+.thanks.in { animation: fade 2s forwards; }
+
+/* ---------- Commandes ---------- */
+.controls { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 8px; align-items: center; opacity: .85; transition: opacity .6s; z-index: 5; }
+body.idle .controls { opacity: 0; }
+.controls button { font-family: var(--display); background: rgba(18,24,21,.8); color: var(--parchment); border: 1px solid #6b5f48; border-radius: 4px; padding: 8px 12px; font-size: .95rem; cursor: pointer; }
+.controls .count { font-family: var(--display); color: #9d927a; font-size: .9rem; padding: 0 6px; font-variant-numeric: tabular-nums; }
+.tap-next { position: fixed; left: 0; right: 0; bottom: max(14px, env(safe-area-inset-bottom)); text-align: center; color: #6f6656; font-size: .9rem; pointer-events: none; transition: opacity .6s; }
+body.idle .tap-next { opacity: 0; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
+</style>
+</head>
+<body>
+<canvas id="embers" aria-hidden="true"></canvas>
+<div class="vignette" aria-hidden="true"></div>
+<div class="flash" id="flash" aria-hidden="true"></div>
+
+<!-- Accueil : un clic est nécessaire pour lancer la musique -->
+<section class="scene" id="start">
+  <h1 class="gold-text">Les Résultats</h1>
+  <p id="startMsg">Chargement de la Communauté…</p>
+  <div class="music-row">
+    <span id="musicState">Aucune musique choisie</span>
+    <button class="btn ghost" id="pickMusic">Choisir la musique</button>
+    <input type="file" id="musicFile" accept="audio/*" hidden>
+  </div>
+  <button class="btn" id="go" disabled>Allumer les feux</button>
+  <p class="keys"><kbd>→</kbd> ou clic : suivant · <kbd>←</kbd> : précédent · <kbd>F</kbd> : plein écran · <kbd>M</kbd> : couper le son</p>
+</section>
+
+<!-- Intro : l'Anneau se forge -->
+<section class="scene" id="intro" hidden>
+  <div class="ring-wrap">
+    <svg viewBox="0 0 400 400" aria-hidden="true">
+      <defs>
+        <linearGradient id="goldGrad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#ffd97a"/><stop offset=".7" stop-color="#d4a64a"/><stop offset="1" stop-color="#8a6420"/>
+        </linearGradient>
+        <filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="fire" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.2" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <path id="inscPath" d="M200,200 m-150,0 a150,150 0 1,1 300,0 a150,150 0 1,1 -300,0"/>
+      </defs>
+      <circle class="ring-band" cx="200" cy="200" r="150" transform="rotate(-90 200 200)"/>
+      <circle cx="200" cy="200" r="150" fill="none" stroke="#7a3a10" stroke-width="22" opacity="0" class="ring-inner"/>
+      <g class="ring-spin">
+        <text class="ring-inscription"><textPath href="#inscPath" id="inscText">✦ LA COMMUNAUTÉ DE L'ANNIV' ✦ UN VOTE POUR LES DÉSIGNER TOUS ✦</textPath></text>
+      </g>
+    </svg>
+  </div>
+  <div class="titles">
+    <span class="sub" id="introSub">La cérémonie commence</span>
+    <h1 class="gold-text">Les Résultats</h1>
+  </div>
+  <p class="hint">Appuie sur → pour la première question</p>
+</section>
+
+<section class="scene" id="question" hidden></section>
+<section class="scene" id="final" hidden></section>
+
+<div class="controls" id="controls" hidden>
+  <button id="prev" aria-label="Précédent">←</button>
+  <span class="count" id="count"></span>
+  <button id="next" aria-label="Suivant">→</button>
+  <button id="mute" aria-label="Couper le son">♪</button>
+  <button id="full" aria-label="Plein écran">⛶</button>
+</div>
+<p class="tap-next" id="tapNext" hidden>Clic ou → pour continuer</p>
+<audio id="music" loop preload="auto"></audio>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const audio = $('music');
+let playersObj = {}, questionsObj = {}, votes = {}, loaded = 0;
+let step = -1; // -1 = intro ; 0..n-1 = questions ; n = final
+let revealTimers = [];
+
+// ---------- Données (réservées à l'organisateur) ----------
+// resultats.html?demo : répétition avec des invités fictifs, sans toucher à la base.
+const DEMO = new URLSearchParams(location.search).has('demo');
+if (DEMO) {
+  const names = ['Frodon', 'Sam', 'Arwen', 'Gimli', 'Legolas', 'Éowyn'];
+  names.forEach((n, i) => { playersObj['p' + i] = { name: n, order: i }; });
+  ['Qui est susceptible de finir dans une émission de télé-réalité ?', 'Qui est susceptible de se perdre avec un GPS ?', 'Qui est susceptible de survivre le dernier à une apocalypse ?']
+    .forEach((t, i) => { questionsObj['q' + i] = { text: t, order: i }; });
+  const picks = [[0, 1, 0], [0, 3, 2], [1, 3, 2], [0, 4, 2], [5, 3, 1], [0, 3, 2]];
+  names.forEach((_, v) => { votes['p' + v] = { q0: 'p' + picks[v][0], q1: 'p' + picks[v][1], q2: 'p' + picks[v][2] }; });
+  loaded = 3;
+  setTimeout(() => { updateStart(); $('startMsg').textContent = 'Mode répétition : invités fictifs. ' + $('startMsg').textContent; });
+}
+if (!DEMO) authReady.then(async (uid) => {
+  const isAdmin = (await db.ref('admins/' + uid).get().catch(() => null))?.exists();
+  if (!isAdmin) {
+    $('startMsg').innerHTML = 'Cet appareil n\'est pas connecté en tant qu\'organisateur. Ouvre d\'abord <b>la page admin</b> sur cet appareil et entre ton code, puis reviens ici.';
+    return;
+  }
+  const ready = () => { if (++loaded === 3) updateStart(); };
+  db.ref('players').on('value', (s) => { playersObj = s.val() || {}; ready(); });
+  db.ref('questions').on('value', (s) => { questionsObj = s.val() || {}; ready(); });
+  db.ref('votes').on('value', (s) => { votes = s.val() || {}; ready(); });
+}).catch(() => { $('startMsg').textContent = 'Impossible de joindre Firebase. Vérifie la connexion.'; });
+
+const questions = () => sorted(questionsObj);
+function updateStart() {
+  const voters = Object.keys(votes).length;
+  $('startMsg').textContent = `${questions().length} questions · ${voters} membre${voters > 1 ? 's' : ''} de la Communauté ${voters > 1 ? 'ont' : 'a'} voté.`;
+  $('go').disabled = false;
+}
+function resultFor(q) {
+  const tally = {};
+  for (const ans of Object.values(votes)) { const t = ans && ans[q.id]; if (t && playersObj[t]) tally[t] = (tally[t] || 0) + 1; }
+  const rank = Object.entries(tally).sort((a, b) => b[1] - a[1]).map(([id, n]) => ({ p: { id, ...playersObj[id] }, n }));
+  const total = rank.reduce((s, r) => s + r.n, 0);
+  const top = rank.length ? rank[0].n : 0;
+  return { rank, total, top, winners: rank.filter((r) => r.n === top), others: rank.filter((r) => r.n !== top).slice(0, 2) };
+}
+
+// ---------- Musique : choisie une fois, gardée sur cet appareil ----------
+const idb = {
+  open() { return new Promise((res, rej) => { const r = indexedDB.open('cda-music', 1); r.onupgradeneeded = () => r.result.createObjectStore('f'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); },
+  async get() { try { const d = await this.open(); return await new Promise((res) => { const r = d.transaction('f').objectStore('f').get('music'); r.onsuccess = () => res(r.result || null); r.onerror = () => res(null); }); } catch { return null; } },
+  async set(v) { try { const d = await this.open(); d.transaction('f', 'readwrite').objectStore('f').put(v, 'music'); } catch {} },
+};
+function setMusic(file) {
+  audio.src = URL.createObjectURL(file);
+  $('musicState').innerHTML = `<span class="ok">♪ ${esc(file.name || 'Musique')}</span>`;
+  $('pickMusic').textContent = 'Changer';
+}
+idb.get().then((f) => { if (f) setMusic(f); });
+$('pickMusic').onclick = () => $('musicFile').click();
+$('musicFile').onchange = () => { const f = $('musicFile').files[0]; if (f) { setMusic(f); idb.set(f); } };
+
+function fadeIn() {
+  if (!audio.src) return;
+  audio.volume = 0; audio.currentTime = 0;
+  audio.play().catch(() => {});
+  let v = 0; const t = setInterval(() => { v = Math.min(1, v + .04); audio.volume = v; if (v >= 1) clearInterval(t); }, 80);
+}
+
+// ---------- Déroulé ----------
+$('go').onclick = () => {
+  document.documentElement.requestFullscreen?.().catch(() => {});
+  fadeIn();
+  $('start').hidden = true;
+  $('controls').hidden = false; $('tapNext').hidden = false;
+  try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {}
+  show(-1);
+};
+
+function clearTimers() { revealTimers.forEach(clearTimeout); revealTimers = []; }
+function later(ms, fn) { revealTimers.push(setTimeout(fn, ms)); }
+
+function show(i) {
+  const n = questions().length;
+  step = Math.max(-1, Math.min(n, i));
+  clearTimers();
+  ['intro', 'question', 'final'].forEach((id) => { $(id).hidden = true; $(id).classList.remove('play'); });
+  $('count').textContent = step < 0 ? 'Intro' : step >= n ? 'Final' : `${step + 1} / ${n}`;
+  if (step < 0) {
+    const intro = $('intro');
+    $('introSub').textContent = `${n} questions · la Communauté a parlé`;
+    intro.hidden = false; void intro.offsetWidth; intro.classList.add('play');
+  } else if (step >= n) renderFinal();
+  else renderQuestion(questions()[step], step, n);
+}
+
+function portrait(p, extra = '') {
+  return `<div class="portrait">${extra}${safePhoto(p) ? `<img src="${safePhoto(p)}" alt="">` : `<div class="blank">${initial(p.name)}</div>`}</div>`;
+}
+function cand(r, top, cls = '') {
+  return `<div class="cand ${cls}">
+    ${portrait(r.p, cls.includes('winner') ? '<span class="halo"></span><span class="halo two"></span>' : '')}
+    <div class="name">${esc(r.p.name)}</div>
+    <div class="bar"><span data-w="${top ? (r.n / top) * 100 : 0}"></span></div>
+    <div class="votes">${r.n} vote${r.n > 1 ? 's' : ''}</div>
+  </div>`;
+}
+function words(text) {
+  return esc(text).split(' ').map((w, i) => `<span class="w" style="animation-delay:${.15 + i * .09}s">${w}</span>`).join(' ');
+}
+
+function renderQuestion(q, i, n) {
+  const s = $('question');
+  const r = resultFor(q);
+  const tie = r.winners.length > 1;
+  const others = r.others; // jusqu'à 2 suivants
+  s.innerHTML = `
+    <div class="q-num">Question ${i + 1} sur ${n}</div>
+    <div class="q-text">${words(q.text)}</div>
+    <div class="rule"></div>
+    ${r.total ? `<div class="suspense" id="susp">La Communauté a désigné…</div>
+    <div class="podium">
+      ${others[1] ? cand(others[1], r.top, 'o2') : ''}
+      <div class="winners ${tie ? 'tie' : ''}">${r.winners.map((w) => cand(w, r.top, 'winner')).join('')}</div>
+      ${others[0] ? cand(others[0], r.top, 'o1') : ''}
+    </div>
+    <div class="tie-label" id="tieLabel">${tie ? 'Égalité !' : ''}</div>` : `<div class="podium"><p class="no-votes">Personne n'a répondu à cette question.</p></div>`}`;
+  s.hidden = false;
+  if (!r.total) return;
+  const base = 1500 + q.text.split(' ').length * 90;
+  const showC = (el) => { el.classList.add('in'); el.querySelectorAll('.bar span').forEach((b) => b.style.width = b.dataset.w + '%'); };
+  // Les suivants d'abord, puis le grand gagnant.
+  later(base + 1200, () => { const e = s.querySelector('.o2'); if (e) showC(e); });
+  later(base + 2400, () => { const e = s.querySelector('.o1'); if (e) showC(e); });
+  later(base + 4200, () => {
+    const susp = $('susp'); if (susp) susp.style.visibility = 'hidden';
+    s.querySelectorAll('.cand.winner').forEach(showC);
+    $('tieLabel').classList.toggle('in', tie);
+    const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go');
+    burst();
+  });
+}
+
+function renderFinal() {
+  const s = $('final');
+  const wins = {};
+  for (const q of questions()) for (const w of resultFor(q).winners) wins[w.p.id] = (wins[w.p.id] || 0) + 1;
+  const rank = Object.entries(wins).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([id, n]) => ({ p: { id, ...playersObj[id] }, n }));
+  const [first, second, third] = rank;
+  const block = (r, cls) => r ? `<div class="cand ${cls}">${portrait(r.p, cls.includes('winner') ? '<span class="halo"></span><span class="halo two"></span>' : '')}<div class="name">${esc(r.p.name)}</div><div class="wins">${r.n} titre${r.n > 1 ? 's' : ''}</div></div>` : '';
+  s.innerHTML = first ? `
+    <h2>La cérémonie s'achève</h2>
+    <h1 class="gold-text">Le plus désigné de la soirée</h1>
+    <div class="podium">${block(second, 'o2')}${block(first, 'winner')}${block(third, 'o1')}</div>
+    <p class="thanks" id="thanks">Merci à toute la Communauté d'être venue fêter cet anniversaire.</p>`
+    : `<h1 class="gold-text">Merci à toute la Communauté</h1>`;
+  s.hidden = false;
+  later(800, () => { const e = s.querySelector('.o1'); if (e) e.classList.add('in'); });
+  later(2000, () => { const e = s.querySelector('.o2'); if (e) e.classList.add('in'); });
+  later(3600, () => { s.querySelectorAll('.winner').forEach((e) => e.classList.add('in')); const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); burst(); burst(); });
+  later(5500, () => $('thanks')?.classList.add('in'));
+}
+
+// ---------- Commandes ----------
+const next = () => { if ($('start').hidden) show(step + 1); };
+const prev = () => { if ($('start').hidden) show(step - 1); };
+$('next').onclick = (e) => { e.stopPropagation(); next(); };
+$('prev').onclick = (e) => { e.stopPropagation(); prev(); };
+$('mute').onclick = (e) => { e.stopPropagation(); toggleMute(); };
+$('full').onclick = (e) => { e.stopPropagation(); toggleFull(); };
+function toggleMute() { audio.muted = !audio.muted; $('mute').textContent = audio.muted ? '✕' : '♪'; }
+function toggleFull() { document.fullscreenElement ? document.exitFullscreen?.() : document.documentElement.requestFullscreen?.().catch(() => {}); }
+document.addEventListener('keydown', (e) => {
+  if (['ArrowRight', ' ', 'Enter', 'PageDown'].includes(e.key)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'PageUp', 'Backspace'].includes(e.key)) { e.preventDefault(); prev(); }
+  else if (e.key.toLowerCase() === 'm') toggleMute();
+  else if (e.key.toLowerCase() === 'f') toggleFull();
+});
+document.addEventListener('click', (e) => { if (!e.target.closest('button, input, .controls')) next(); });
+// Les commandes s'effacent quand on ne touche plus à rien.
+let idleT; const wake = () => { document.body.classList.remove('idle', 'hide-cursor'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle', 'hide-cursor'), 3000); };
+['mousemove', 'touchstart', 'keydown'].forEach((ev) => document.addEventListener(ev, wake, { passive: true }));
+wake();
+
+// ---------- Braises (fond animé) ----------
+const cv = $('embers'), ctx = cv.getContext('2d');
+let W, H, parts = [];
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function resize() { W = cv.width = innerWidth * devicePixelRatio; H = cv.height = innerHeight * devicePixelRatio; }
+addEventListener('resize', resize); resize();
+function spawn(x, y, fast) {
+  const a = fast ? Math.random() * Math.PI * 2 : -Math.PI / 2 + (Math.random() - .5) * .6;
+  const sp = (fast ? 4 + Math.random() * 9 : .4 + Math.random() * 1.2) * devicePixelRatio;
+  parts.push({ x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, decay: fast ? .012 + Math.random() * .01 : .002 + Math.random() * .003, r: (fast ? 1.5 + Math.random() * 2.5 : .8 + Math.random() * 2) * devicePixelRatio, hue: 25 + Math.random() * 25 });
+}
+function burst() { if (reduce) return; for (let i = 0; i < 140; i++) spawn(W / 2, H * .55, true); }
+function tick() {
+  if (!reduce && parts.length < 160 && Math.random() < .5) spawn(Math.random() * W, H + 10, false);
+  ctx.clearRect(0, 0, W, H);
+  ctx.globalCompositeOperation = 'lighter';
+  for (const p of parts) {
+    p.x += p.vx + Math.sin(p.y / 60) * .3; p.y += p.vy; p.vy += p.decay > .01 ? .05 : -.002; p.life -= p.decay;
+    const g = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 4);
+    g.addColorStop(0, `hsla(${p.hue},100%,70%,${p.life})`); g.addColorStop(1, `hsla(${p.hue},100%,50%,0)`);
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 4, 0, Math.PI * 2); ctx.fill();
+  }
+  parts = parts.filter((p) => p.life > 0 && p.y > -20);
+  requestAnimationFrame(tick);
+}
+tick();
+</script>
+</body>
+</html>
