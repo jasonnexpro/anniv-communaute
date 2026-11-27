@@ -6,21 +6,21 @@
 <title>La Communauté de l'Anniv'</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
 </head>
 <body>
 <div class="wrap">
-  <div class="ring" aria-hidden="true"></div>
+  <div class="ring" id="egg" role="button" tabindex="0" aria-label="Anneau"><img class="egg-img" src="egg.png?v=1" alt="" hidden></div>
   <h1>La Communauté de l'Anniv'</h1>
   <main id="app" class="wrap"><p class="hint">Chargement…</p></main>
 </div>
 <div id="overlay" class="overlay" hidden></div>
-<script src="intro.js?v=8"></script>
+<script src="intro.js?v=9"></script>
 
 <script>
 const $app = document.getElementById('app');
@@ -295,6 +295,20 @@ function closePicker() {
   setTimeout(() => { closePickerSilently(); render(); }, 260);
 }
 function closePickerSilently() { picking = null; $ov.hidden = true; $ov.classList.remove('closing', 'opening'); $ov.innerHTML = ''; document.body.style.overflow = ''; }
+
+// ---------- Easter egg ----------
+(function () {
+  const ring = document.getElementById('egg'), img = ring.querySelector('.egg-img');
+  let t = 0;
+  const pop = () => {
+    clearTimeout(t);
+    img.hidden = false;
+    ring.classList.remove('show'); void ring.offsetWidth; ring.classList.add('show');
+    t = setTimeout(() => { ring.classList.remove('show'); img.hidden = true; }, 1000);
+  };
+  ring.addEventListener('click', pop);
+  ring.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pop(); } });
+})();
 </script>
 </body>
 </html>

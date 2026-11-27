@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js?v=8"></script>
-<script src="common.js?v=8"></script>
+<script src="config.js?v=9"></script>
+<script src="common.js?v=9"></script>
 </head>
 <body>
 <div class="wrap">
@@ -137,7 +137,7 @@ function render() {
     </p>
     ${ps.length ? `<div class="presence">${ps.map((p) => {
       const st = !p.claimedBy ? ['absent', 'Pas encore identifié'] : !p.photo ? ['nophoto', 'Identifié, sans photo'] : ['ready', config.open ? `${answered(p.id)}/${qs.length} réponses` : 'Identifié + photo'];
-      return `<figure class="pres ${st[0]}">${avatar(p)}<figcaption><b>${esc(p.name)}</b><span>${st[1]}</span></figcaption></figure>`;
+      return `<figure class="pres ${st[0]}" data-k="p:${esc(p.id)}" data-v="${st[0]}:${st[1]}">${avatar(p)}<figcaption><b>${esc(p.name)}</b><span>${st[1]}</span></figcaption></figure>`;
     }).join('')}</div>` : '<p class="muted">Ajoute les prénoms dans l\'onglet Invités.</p>'}
   </section>
 
@@ -212,6 +212,21 @@ function render() {
     qr.onclick = () => showBigQr(guestUrl);
   } else qr.hidden = true;
   bind(ps, qs);
+  animateChanges();
+}
+
+// Ce qui vient de changer (un vote, un invité qui arrive) s'anime au lieu d'apparaître d'un coup.
+const prevV = {}, prevW = {};
+let firstPaint = true;
+function animateChanges() {
+  $app.querySelectorAll('[data-k]').forEach((el) => {
+    const k = el.dataset.k, v = el.dataset.v;
+    if (!firstPaint && k in prevV && prevV[k] !== v) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); }
+    else if (!firstPaint && !(k in prevV)) el.classList.add('arrive');
+    prevV[k] = v;
+  });
+  requestAnimationFrame(() => $app.querySelectorAll('[data-wk]').forEach((b) => { b.style.width = b.dataset.w + '%'; prevW[b.dataset.wk] = +b.dataset.w; }));
+  firstPaint = false;
 }
 
 // QR code plein écran, généré en haute définition pour être scanné de loin.
@@ -242,8 +257,8 @@ function renderResults(ps, qs, confirmBtn) {
     return `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px">
       <strong>${i + 1}. ${esc(q.text)} <span class="muted" style="font-weight:400">(${total} vote${total > 1 ? 's' : ''})</span></strong>
       ${rank.length ? `<ol class="rank">${rank.map(([id, n]) => `
-        <li class="${n === top ? 'win' : ''}">${avatar(byId[id])}<span class="grow">${esc(byId[id].name)}${n === top ? ' <span class="crown">★</span>' : ''}</span>
-        <span class="bar small"><span style="width:${(n / top) * 100}%"></span></span><b>${n}</b></li>`).join('')}</ol>` : '<span class="muted">Aucun vote</span>'}
+        <li class="${n === top ? 'win' : ''}" data-k="r:${q.id}:${esc(id)}" data-v="${n}">${avatar(byId[id])}<span class="grow">${esc(byId[id].name)}${n === top ? ' <span class="crown">★</span>' : ''}</span>
+        <span class="bar small"><span style="width:${prevW[q.id + ':' + id] ?? 0}%" data-w="${(n / top) * 100}" data-wk="${q.id}:${esc(id)}"></span></span><b>${n}</b></li>`).join('')}</ol>` : '<span class="muted">Aucun vote</span>'}
     </div>`;
   }).join('');
   const perPerson = voters.map((v) => `
