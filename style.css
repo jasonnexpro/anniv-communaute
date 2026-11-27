@@ -161,3 +161,15 @@ details summary { cursor: pointer; font-family: var(--display); }
 details > summary { list-style: none; align-items: center; gap: 10px; }
 details > summary::-webkit-details-marker { display: none; }
 details > summary .avatar { width: 36px; height: 36px; border-width: 2px; margin: 0; }
+
+/* Présence (admin) */
+.presence { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.pres { margin: 0; display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: rgba(255,255,255,.35); border-left: 4px solid var(--ink-soft); min-width: 0; }
+.pres .avatar { width: 40px; height: 40px; border-width: 2px; margin: 0; flex: none; font-size: 1rem; }
+.pres figcaption { display: flex; flex-direction: column; min-width: 0; line-height: 1.2; }
+.pres figcaption b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pres figcaption span { font-size: .8rem; color: var(--ink-soft); }
+.pres.absent { opacity: .6; }
+.pres.nophoto { border-left-color: var(--gold); }
+.pres.ready { border-left-color: var(--leaf); }
+.pres.ready figcaption span { color: var(--leaf); font-weight: 600; }

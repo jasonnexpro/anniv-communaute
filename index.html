@@ -31,11 +31,41 @@ let qRef = null, vRef = null, vPid = null;
 
 const players = () => sorted(playersObj);
 const me = () => players().find((p) => p.claimedBy === uid) || null;
+let confirmTaken = null; // prénom déjà pris qu'on propose de reprendre
+
+// Le prénom choisi est aussi gardé dans le téléphone : si la session Firebase
+// est perdue (navigateur vidé, autre onglet), on le reprend automatiquement.
+const savedPid = {
+  get() { try { return localStorage.getItem('cda-pid'); } catch { return null; } },
+  set(v) { try { v ? localStorage.setItem('cda-pid', v) : localStorage.removeItem('cda-pid'); } catch {} },
+};
+let autoTried = false;
+// Seulement à l'ouverture de la page : si le prénom est repris ailleurs pendant
+// que la page est ouverte, on ne le reprend pas (sinon deux téléphones se le volent).
+function autoReclaim() {
+  if (autoTried) return;
+  autoTried = true;
+  if (me()) return;
+  const pid = savedPid.get();
+  if (!pid) return;
+  const p = playersObj[pid];
+  // Prénom supprimé ou libéré par l'organisateur : on n'insiste pas.
+  if (!p || !p.claimedBy) { savedPid.set(null); return; }
+  db.ref(`players/${pid}/claimedBy`).set(uid).catch(() => savedPid.set(null));
+}
 
 authReady.then((u) => {
   uid = u;
   db.ref('config').on('value', (s) => { config = s.val() || {}; syncQuestions(); render(true); }, fail);
-  db.ref('players').on('value', (s) => { playersObj = s.val() || {}; syncVotes(); render(true); }, fail);
+  db.ref('players').on('value', (s) => {
+    playersObj = s.val() || {};
+    const had = vPid;
+    autoReclaim();
+    const m = me();
+    if (m) savedPid.set(m.id);
+    else if (had) savedPid.set(null); // prénom libéré ou repris sur un autre téléphone
+    syncVotes(); render(true);
+  }, fail);
 }).catch(fail);
 
 function fail(e) { console.error(e); showFatal($app, 'Impossible de joindre la base de données. Vérifie ta connexion puis recharge la page.'); }
@@ -84,17 +114,34 @@ function renderWho() {
       <h2>Qui es-tu ?</h2>
       <p class="muted">Touche ton prénom.</p>
       <div class="names">${ps.map((p) =>
-        `<button data-id="${esc(p.id)}" class="${p.claimedBy ? 'taken' : ''}" ${p.claimedBy ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}
+        `<button data-id="${esc(p.id)}" class="${p.claimedBy ? 'taken' : ''}">${esc(p.name)}</button>`).join('')}
       </div>
+      ${confirmTaken && playersObj[confirmTaken] ? `
+        <div class="item" style="margin-top:14px;flex-direction:column;align-items:stretch;gap:10px">
+          <p style="margin:0"><b>${esc(playersObj[confirmTaken].name)}</b> est déjà utilisé sur un autre téléphone. C'est bien toi ?</p>
+          <div class="actions"><button id="takeYes">Oui, c'est moi</button><button id="takeNo" class="ghost">Non</button></div>
+        </div>` : ''}
     </section>
-    <p class="hint">Ton nom est barré ? Demande à l'organisateur de le libérer.</p>`;
-  $app.querySelectorAll('.names button:not([disabled])').forEach((b) => b.onclick = async () => {
+    <p class="hint">Ton prénom est barré parce que tu as changé de téléphone ou de navigateur ? Touche-le quand même : tu retrouveras ta photo et tes réponses.</p>`;
+  $app.querySelectorAll('.names button').forEach((b) => b.onclick = async () => {
+    const p = playersObj[b.dataset.id];
+    if (p && p.claimedBy) { confirmTaken = b.dataset.id; renderWho(); return; }
     b.disabled = true;
     try {
       const r = await db.ref(`players/${b.dataset.id}/claimedBy`).transaction((cur) => cur ? undefined : uid);
-      if (!r.committed) toast('Quelqu\'un vient de choisir ce nom.', true);
-    } catch (e) { toast('Ce nom est déjà pris.', true); }
+      if (r.committed) savedPid.set(b.dataset.id);
+      else { toast('Quelqu\'un vient de choisir ce nom.', true); b.disabled = false; }
+    } catch (e) { toast('Impossible de choisir ce nom, réessaie.', true); b.disabled = false; }
   });
+  const yes = document.getElementById('takeYes');
+  if (yes) yes.onclick = async () => {
+    yes.disabled = true;
+    const pid = confirmTaken;
+    try { await db.ref(`players/${pid}/claimedBy`).set(uid); savedPid.set(pid); confirmTaken = null; }
+    catch (e) { toast('Impossible de reprendre ce prénom, réessaie.', true); yes.disabled = false; }
+  };
+  const no = document.getElementById('takeNo');
+  if (no) no.onclick = () => { confirmTaken = null; renderWho(); };
 }
 
 // ---------- 2. Photo ----------
@@ -111,7 +158,12 @@ function renderPhoto(m) {
         ${retakePhoto && !photoDraft ? `<button id="cancel" class="ghost">Garder l'ancienne</button>` : ''}
       </div>
     </section>
-    <p class="hint">Pas toi ? Demande à l'organisateur de libérer « ${esc(m.name)} ».</p>`;
+    <p class="hint">Ce n'est pas toi ? <a href="#" id="notme" style="color:var(--gold)">Changer de prénom</a></p>`;
+  document.getElementById('notme').onclick = async (e) => {
+    e.preventDefault();
+    try { await db.ref(`players/${m.id}`).update({ claimedBy: null, photo: null }); savedPid.set(null); photoDraft = null; }
+    catch { toast('Impossible pour l\'instant, réessaie.', true); }
+  };
   const cam = document.getElementById('cam');
   document.getElementById('shoot').onclick = () => cam.click();
   cam.onchange = async () => {

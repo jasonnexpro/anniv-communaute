@@ -126,7 +126,19 @@ function render() {
         <div class="big-state ${config.open ? 'on' : 'off'}">${config.open ? 'Ouvertes : tout le monde les voit' : 'Fermées : les invités attendent'}</div></div>
       <button id="toggleOpen" class="${config.open ? 'ghost' : ''}">${config.open ? 'Fermer l\'accès' : 'Ouvrir les questions'}</button>
     </div>
-    <p class="muted" style="margin:12px 0 0">${joined.length} invité${joined.length > 1 ? 's' : ''} connecté${joined.length > 1 ? 's' : ''} · ${finished.length} ${finished.length > 1 ? 'ont' : 'a'} répondu à tout</p>
+  </section>
+
+  <section class="scroll">
+    <h2>Qui est là ?</h2>
+    <p class="muted" style="margin:4px 0 12px">
+      <b>${joined.length}/${ps.length}</b> identifiés ·
+      <b>${ps.filter((p) => p.photo).length}/${ps.length}</b> avec photo ·
+      <b>${finished.length}</b> ${finished.length > 1 ? 'ont' : 'a'} répondu à tout
+    </p>
+    ${ps.length ? `<div class="presence">${ps.map((p) => {
+      const st = !p.claimedBy ? ['absent', 'Pas encore identifié'] : !p.photo ? ['nophoto', 'Identifié, sans photo'] : ['ready', config.open ? `${answered(p.id)}/${qs.length} réponses` : 'Identifié + photo'];
+      return `<figure class="pres ${st[0]}">${avatar(p)}<figcaption><b>${esc(p.name)}</b><span>${st[1]}</span></figcaption></figure>`;
+    }).join('')}</div>` : '<p class="muted">Ajoute les prénoms dans l\'onglet Invités.</p>'}
   </section>
 
   <section class="scroll links">

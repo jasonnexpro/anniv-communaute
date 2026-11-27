@@ -19,7 +19,7 @@
       ".write": "auth != null && root.child('admins').child(auth.uid).exists()",
       "$pid": {
         "claimedBy": {
-          ".write": "auth != null && !data.exists() && newData.val() === auth.uid && data.parent().child('name').exists()"
+          ".write": "auth != null && data.parent().child('name').exists() && (newData.val() === auth.uid || (data.val() === auth.uid && !newData.exists()))"
         },
         "photo": {
           ".write": "auth != null && data.parent().child('claimedBy').val() === auth.uid",

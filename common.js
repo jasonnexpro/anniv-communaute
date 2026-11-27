@@ -1,9 +1,14 @@
 // Outils partagés entre la page invités et la page admin.
 firebase.initializeApp(window.firebaseConfig);
 const db = firebase.database();
+// On attend que Firebase restaure la session enregistrée sur ce téléphone ;
+// on n'en crée une nouvelle que s'il n'y en a aucune.
 const authReady = new Promise((resolve, reject) => {
-  firebase.auth().onAuthStateChanged((u) => { if (u) resolve(u.uid); });
-  firebase.auth().signInAnonymously().catch(reject);
+  let asked = false;
+  firebase.auth().onAuthStateChanged((u) => {
+    if (u) resolve(u.uid);
+    else if (!asked) { asked = true; firebase.auth().signInAnonymously().catch(reject); }
+  });
 });
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
