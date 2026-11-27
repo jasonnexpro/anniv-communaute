@@ -6,12 +6,12 @@
 <title>La Communauté de l'Anniv'</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=8">
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script>
-<script src="common.js"></script>
+<script src="config.js?v=8"></script>
+<script src="common.js?v=8"></script>
 </head>
 <body>
 <div class="wrap">
@@ -20,7 +20,7 @@
   <main id="app" class="wrap"><p class="hint">Chargement…</p></main>
 </div>
 <div id="overlay" class="overlay" hidden></div>
-<script src="intro.js"></script>
+<script src="intro.js?v=8"></script>
 
 <script>
 const $app = document.getElementById('app');
@@ -92,14 +92,28 @@ function render(fromUpdate) {
   const m = me();
   const next = !m ? 'who' : (!m.photo || retakePhoto) ? 'photo' : !config.open ? 'wait' : 'questions';
   if (fromUpdate && next === 'photo' && screen === 'photo') return; // ne pas perdre la photo en cours
+  const entering = next !== screen;
   screen = next;
   if (next !== 'questions' && picking) closePickerSilently();
-  if (next === 'who') return renderWho();
-  if (next === 'photo') return renderPhoto(m);
-  if (next === 'wait') return renderWait(m);
-  if (picking && !questions.some((q) => q.id === picking.questionId)) closePickerSilently();
-  renderQuestions(m);
-  if (picking && !fromUpdate) renderPicker(m);
+  if (next === 'who') renderWho();
+  else if (next === 'photo') renderPhoto(m);
+  else if (next === 'wait') renderWait(m);
+  else {
+    if (picking && !questions.some((q) => q.id === picking.questionId)) closePickerSilently();
+    renderQuestions(m);
+    if (picking && !fromUpdate) renderPicker(m);
+  }
+  if (entering) animateScreen();
+}
+
+// Changement d'écran en douceur : les blocs apparaissent les uns après les autres.
+let screenAnimT = 0;
+function animateScreen() {
+  $app.classList.remove('screen-in');
+  void $app.offsetWidth;
+  $app.classList.add('screen-in');
+  clearTimeout(screenAnimT);
+  screenAnimT = setTimeout(() => $app.classList.remove('screen-in'), 1600);
 }
 
 // ---------- 1. Qui es-tu ? ----------
@@ -114,8 +128,8 @@ function renderWho() {
     <section class="scroll">
       <h2>Qui es-tu ?</h2>
       <p class="muted">Touche ton prénom.</p>
-      <div class="names">${ps.map((p) =>
-        `<button data-id="${esc(p.id)}" class="${p.claimedBy ? 'taken' : ''}">${esc(p.name)}</button>`).join('')}
+      <div class="names">${ps.map((p, i) =>
+        `<button data-id="${esc(p.id)}" class="${p.claimedBy ? 'taken' : ''}" style="--i:${i}">${esc(p.name)}</button>`).join('')}
       </div>
       ${confirmTaken && playersObj[confirmTaken] ? `
         <div class="item" style="margin-top:14px;flex-direction:column;align-items:stretch;gap:10px">
@@ -198,7 +212,7 @@ function renderWait(m) {
     </section>
     <section class="wait">
       <h2>${joined.length} membre${joined.length > 1 ? 's' : ''} présent${joined.length > 1 ? 's' : ''} sur ${ps.length}</h2>
-      <div class="fellowship">${joined.map((p) => `<figure>${avatar(p)}${esc(p.name)}</figure>`).join('')}</div>
+      <div class="fellowship">${joined.map((p, i) => `<figure style="--i:${i}">${avatar(p)}${esc(p.name)}</figure>`).join('')}</div>
     </section>`;
   document.getElementById('retake').onclick = () => { retakePhoto = true; render(); };
 }
@@ -215,7 +229,7 @@ function renderQuestions(m) {
     ${done === n && n ? `<section class="scroll" style="text-align:center"><h2>Quête accomplie !</h2><p class="muted" style="margin:6px 0 0">Tu as répondu à tout. Tu peux encore changer d'avis en touchant une question. Les résultats seront annoncés par l'organisateur.</p></section>` : ''}
     <div class="qlist">${questions.map((q, i) => {
       const pick = myVotes[q.id] && byId[myVotes[q.id]];
-      return `<button class="q ${pick ? 'done' : ''}" data-id="${esc(q.id)}">
+      return `<button class="q ${pick ? 'done' : ''} ${q.id === justVoted ? 'just' : ''}" data-id="${esc(q.id)}" style="--i:${i}">
         <span class="num">${i + 1}</span>
         <span>${esc(q.text)}</span>
         ${pick ? avatar(pick, 'pick') : '<span class="todo">À FAIRE</span>'}
@@ -223,23 +237,30 @@ function renderQuestions(m) {
     }).join('')}</div>`;
   $app.querySelectorAll('.q').forEach((b) => b.onclick = () => {
     picking = { questionId: b.dataset.id, selected: myVotes[b.dataset.id] || null };
-    renderPicker(m);
+    renderPicker(m, true);
   });
+  if (justVoted) {
+    const row = $app.querySelector('.q.just');
+    if (row) row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    setTimeout(() => { justVoted = null; }, 1500);
+  }
 }
 
-function renderPicker(m) {
+function renderPicker(m, opening) {
   const q = questions.find((x) => x.id === picking.questionId);
   if (!q) { closePickerSilently(); return; }
   const idx = questions.indexOf(q);
   const list = players();
   $ov.hidden = false;
+  $ov.classList.remove('closing');
+  if (opening) { $ov.classList.remove('opening'); void $ov.offsetWidth; $ov.classList.add('opening'); }
   document.body.style.overflow = 'hidden';
   $ov.innerHTML = `
     <div class="wrap">
       <p class="hint">Question ${idx + 1} sur ${questions.length}</p>
       <div class="qtitle">${esc(q.text)}</div>
-      <div class="people">${list.map((p) => `
-        <button class="person ${picking.selected === p.id ? 'sel' : ''}" data-id="${esc(p.id)}">
+      <div class="people">${list.map((p, i) => `
+        <button class="person ${picking.selected === p.id ? 'sel' : ''}" data-id="${esc(p.id)}" style="--i:${i}">
           ${avatar(p)}
           <span>${esc(p.name)}${p.id === m.id ? ' (toi)' : ''}</span>
         </button>`).join('')}
@@ -249,21 +270,31 @@ function renderPicker(m) {
       <button class="ghost" id="back" style="color:var(--parchment);box-shadow:inset 0 0 0 2px var(--parchment-2)">Retour</button>
       <button id="ok" ${picking.selected ? '' : 'disabled'}>Valider</button>
     </div>`;
-  $ov.querySelectorAll('.person').forEach((b) => b.onclick = () => { picking.selected = b.dataset.id; renderPicker(m); });
-  document.getElementById('back').onclick = () => { closePickerSilently(); render(); };
+  // Sélection sans tout redessiner, pour que le choix s'anime proprement.
+  $ov.querySelectorAll('.person').forEach((b) => b.onclick = () => {
+    picking.selected = b.dataset.id;
+    $ov.querySelectorAll('.person.sel').forEach((x) => x.classList.remove('sel'));
+    b.classList.add('sel');
+    document.getElementById('ok').disabled = false;
+  });
+  document.getElementById('back').onclick = () => closePicker();
   document.getElementById('ok').onclick = async (e) => {
     e.target.disabled = true;
     try {
       await db.ref(`votes/${m.id}/${q.id}`).set(picking.selected);
       myVotes[q.id] = picking.selected;
+      justVoted = q.id;
       toast('Réponse enregistrée');
-      const next = questions.find((x, i) => i > idx && !myVotes[x.id]) || questions.find((x) => !myVotes[x.id]);
-      if (next) { picking = { questionId: next.id, selected: null }; renderPicker(m); $ov.scrollTop = 0; }
-      else { closePickerSilently(); render(); }
+      closePicker(); // retour à la liste des questions
     } catch (err) { toast('Le vote n\'est pas passé, réessaie.', true); e.target.disabled = false; }
   };
 }
-function closePickerSilently() { picking = null; $ov.hidden = true; $ov.innerHTML = ''; document.body.style.overflow = ''; }
+let justVoted = null;
+function closePicker() {
+  $ov.classList.add('closing');
+  setTimeout(() => { closePickerSilently(); render(); }, 260);
+}
+function closePickerSilently() { picking = null; $ov.hidden = true; $ov.classList.remove('closing', 'opening'); $ov.innerHTML = ''; document.body.style.overflow = ''; }
 </script>
 </body>
 </html>

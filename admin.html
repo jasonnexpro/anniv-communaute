@@ -7,13 +7,13 @@
 <meta name="robots" content="noindex">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="style.css?v=8">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script>
-<script src="common.js"></script>
+<script src="config.js?v=8"></script>
+<script src="common.js?v=8"></script>
 </head>
 <body>
 <div class="wrap">
@@ -269,7 +269,11 @@ function renderResults(ps, qs, confirmBtn) {
 function bind(ps, qs) {
   const on = (sel, ev, fn) => $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
   document.getElementById('toggleOpen').onclick = () => run(db.ref('config/open').set(!config.open));
-  on('[data-tab]', 'click', (el) => { tab = el.dataset.tab; confirming = null; render(); });
+  on('[data-tab]', 'click', (el) => {
+    tab = el.dataset.tab; confirming = null; render();
+    // Le contenu du nouvel onglet apparaît en fondu, bloc par bloc.
+    document.querySelectorAll('[role=tablist] ~ section').forEach((s, i) => { s.style.animationDelay = (i * 60) + 'ms'; s.classList.add('tab-anim'); });
+  });
   on('#addP', 'submit', (el, e) => {
     e.preventDefault();
     const names = document.getElementById('names').value.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)

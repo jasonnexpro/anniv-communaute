@@ -10,8 +10,8 @@
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
-<script src="config.js"></script>
-<script src="common.js"></script>
+<script src="config.js?v=8"></script>
+<script src="common.js?v=8"></script>
 <style>
 /* Écran de cérémonie pour la télé : la nuit, l'or de l'Anneau, les braises de la forge. */
 :root {
@@ -30,6 +30,17 @@ body.hide-cursor { cursor: none; }
 .vignette { position: fixed; inset: 0; pointer-events: none; background: radial-gradient(ellipse at center, transparent 50%, rgba(0,0,0,.75) 100%); }
 .scene { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 4vh 5vw; gap: 3vh; }
 [hidden] { display: none !important; }
+.scene.scene-in { animation: sceneIn .5s cubic-bezier(.2,.8,.2,1) both; }
+.scene.scene-out { animation: sceneOut .38s ease-in both; pointer-events: none; }
+@keyframes sceneIn { from { opacity: 0; transform: scale(1.03); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes sceneOut { to { opacity: 0; transform: scale(.97); filter: blur(4px); } }
+.btn { transition: transform .15s ease, filter .2s ease, box-shadow .2s ease; }
+.btn:hover:not(:disabled) { transform: translateY(-2px); filter: brightness(1.08); }
+.btn:active:not(:disabled) { transform: translateY(2px) scale(.98); }
+.controls button { transition: background .2s, transform .15s; }
+.controls button:hover { background: rgba(40,48,42,.9); transform: translateY(-1px); }
+#start > * { animation: sceneIn .7s cubic-bezier(.2,.8,.2,1) both; }
+#start > *:nth-child(2) { animation-delay: .1s; } #start > *:nth-child(3) { animation-delay: .2s; } #start > *:nth-child(4) { animation-delay: .3s; } #start > *:nth-child(5) { animation-delay: .4s; }
 
 h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
 .deco { font-family: var(--deco); }
@@ -59,7 +70,7 @@ h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
 #intro.play .ring-inscription { animation: inscribe 2.2s 2.6s ease-out forwards; }
 #intro.play .ring-inner { animation: darken 2.2s 2.6s ease-out forwards; }
 @keyframes darken { to { opacity: .35; } }
-#intro.play .ring-spin { animation: spin 240s linear infinite; }
+#intro.play .ring-spin { animation: spin 80s linear infinite; }
 #intro .titles { display: flex; flex-direction: column; gap: 1.5vh; opacity: 0; transform: translateY(20px) scale(.96); }
 #intro.play .titles { animation: rise 1.6s 4.2s cubic-bezier(.2,.8,.2,1) forwards; }
 #intro h1 { font-family: var(--deco); font-size: clamp(2.2rem, 6.5vw, 6rem); line-height: 1; }
@@ -78,9 +89,9 @@ h1, h2, h3 { margin: 0; font-weight: 700; text-wrap: balance; }
 .q-text { font-family: var(--display); font-weight: 700; font-size: clamp(1.6rem, 3.6vw, 3.4rem); line-height: 1.15; max-width: 26ch; color: var(--parchment); text-shadow: 0 2px 20px rgba(0,0,0,.8); }
 .q-text .w { display: inline-block; opacity: 0; transform: translateY(.4em); filter: blur(6px); animation: word .7s cubic-bezier(.2,.8,.2,1) forwards; }
 @keyframes word { to { opacity: 1; transform: none; filter: none; } }
-.rule { width: min(40vw, 420px); height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); transform: scaleX(0); animation: grow 1.2s .3s ease-out forwards; }
+.rule { width: min(40vw, 420px); height: 2px; background: linear-gradient(90deg, transparent, var(--gold), transparent); transform: scaleX(0); animation: grow .8s .15s ease-out forwards; }
 @keyframes grow { to { transform: scaleX(1); } }
-.suspense { font-family: var(--display); color: #9d927a; letter-spacing: .2em; font-size: 1rem; opacity: 0; animation: fade 1s 1.8s forwards, pulse 2.4s 2.8s ease-in-out infinite; }
+.suspense { font-family: var(--display); color: #9d927a; letter-spacing: .2em; font-size: 1rem; opacity: 0; animation: fade .6s .7s forwards, pulse 1.6s 1.3s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: .35; } }
 
 .podium { flex: 1; width: 100%; display: flex; align-items: center; justify-content: center; gap: 4vw; min-height: 0; }
@@ -291,16 +302,27 @@ function fadeIn() {
 $('go').onclick = () => {
   document.documentElement.requestFullscreen?.().catch(() => {});
   fadeIn();
-  $('start').hidden = true;
+  $('start').classList.add('scene-out');
   $('controls').hidden = false; $('tapNext').hidden = false;
   try { navigator.wakeLock?.request('screen').catch(() => {}); } catch {}
-  show(-1);
+  setTimeout(() => { $('start').hidden = true; show(-1); }, 450);
 };
 
 function clearTimers() { revealTimers.forEach(clearTimeout); revealTimers = []; }
 function later(ms, fn) { revealTimers.push(setTimeout(fn, ms)); }
 
+// Fondu entre deux écrans : l'actuel s'efface, puis le suivant apparaît.
+let switching = false;
 function show(i) {
+  if (switching) return;
+  const current = ['intro', 'question', 'final'].map($).find((el) => !el.hidden);
+  if (!current) return doShow(i);
+  switching = true;
+  clearTimers();
+  current.classList.add('scene-out');
+  setTimeout(() => { current.classList.remove('scene-out'); switching = false; doShow(i); }, 380);
+}
+function doShow(i) {
   const n = questions().length;
   step = Math.max(-1, Math.min(n, i));
   clearTimers();
@@ -312,6 +334,8 @@ function show(i) {
     intro.hidden = false; void intro.offsetWidth; intro.classList.add('play');
   } else if (step >= n) renderFinal();
   else renderQuestion(questions()[step], step, n);
+  const shown = ['intro', 'question', 'final'].map($).find((el) => !el.hidden);
+  if (shown) { shown.classList.remove('scene-in'); void shown.offsetWidth; shown.classList.add('scene-in'); }
 }
 
 function portrait(p, extra = '') {
@@ -326,7 +350,7 @@ function cand(r, top, cls = '') {
   </div>`;
 }
 function words(text) {
-  return esc(text).split(' ').map((w, i) => `<span class="w" style="animation-delay:${.15 + i * .09}s">${w}</span>`).join(' ');
+  return esc(text).split(' ').map((w, i) => `<span class="w" style="animation-delay:${.05 + i * .045}s">${w}</span>`).join(' ');
 }
 
 function renderQuestion(q, i, n) {
@@ -347,12 +371,12 @@ function renderQuestion(q, i, n) {
     <div class="tie-label" id="tieLabel">${tie ? 'Égalité !' : ''}</div>` : `<div class="podium"><p class="no-votes">Personne n'a répondu à cette question.</p></div>`}`;
   s.hidden = false;
   if (!r.total) return;
-  const base = 1500 + q.text.split(' ').length * 90;
+  const base = 500 + q.text.split(' ').length * 45;
   const showC = (el) => { el.classList.add('in'); el.querySelectorAll('.bar span').forEach((b) => b.style.width = b.dataset.w + '%'); };
   // Les suivants d'abord, puis le grand gagnant.
-  later(base + 1200, () => { const e = s.querySelector('.o2'); if (e) showC(e); });
-  later(base + 2400, () => { const e = s.querySelector('.o1'); if (e) showC(e); });
-  later(base + 4200, () => {
+  later(base + 400, () => { const e = s.querySelector('.o2'); if (e) showC(e); });
+  later(base + 900, () => { const e = s.querySelector('.o1'); if (e) showC(e); });
+  later(base + 1700, () => {
     const susp = $('susp'); if (susp) susp.style.visibility = 'hidden';
     s.querySelectorAll('.cand.winner').forEach(showC);
     $('tieLabel').classList.toggle('in', tie);
@@ -375,10 +399,10 @@ function renderFinal() {
     <p class="thanks" id="thanks">Merci à toute la Communauté d'être venue fêter cet anniversaire.</p>`
     : `<h1 class="gold-text">Merci à toute la Communauté</h1>`;
   s.hidden = false;
-  later(800, () => { const e = s.querySelector('.o1'); if (e) e.classList.add('in'); });
-  later(2000, () => { const e = s.querySelector('.o2'); if (e) e.classList.add('in'); });
-  later(3600, () => { s.querySelectorAll('.winner').forEach((e) => e.classList.add('in')); const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); burst(); burst(); });
-  later(5500, () => $('thanks')?.classList.add('in'));
+  later(400, () => { const e = s.querySelector('.o1'); if (e) e.classList.add('in'); });
+  later(1100, () => { const e = s.querySelector('.o2'); if (e) e.classList.add('in'); });
+  later(2100, () => { s.querySelectorAll('.winner').forEach((e) => e.classList.add('in')); const f = $('flash'); f.classList.remove('go'); void f.offsetWidth; f.classList.add('go'); burst(); burst(); });
+  later(3400, () => $('thanks')?.classList.add('in'));
 }
 
 // ---------- Commandes ----------

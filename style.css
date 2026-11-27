@@ -232,3 +232,57 @@ body.intro-open { overflow: hidden; }
 .qr-big-code canvas, .qr-big-code img { width: min(78vw, 70vh) !important; height: min(78vw, 70vh) !important; image-rendering: pixelated; display: block; }
 .qr-big-url { margin: 0; color: var(--parchment-2); font-size: clamp(.9rem, 2.5vw, 1.2rem); word-break: break-all; text-align: center; }
 .qr-big-hint { margin: 0; color: #6f6656; font-size: .85rem; }
+
+/* ---------- Animations d'interface ---------- */
+/* Arrivée d'un écran : chaque bloc monte doucement, l'un après l'autre */
+.screen-in > * { animation: blockIn .55s cubic-bezier(.2,.8,.2,1) both; }
+.screen-in > *:nth-child(2) { animation-delay: .08s; }
+.screen-in > *:nth-child(3) { animation-delay: .16s; }
+.screen-in > *:nth-child(4) { animation-delay: .24s; }
+.screen-in > *:nth-child(5) { animation-delay: .32s; }
+.screen-in > *:nth-child(n+6) { animation-delay: .4s; }
+.screen-in .q, .screen-in .names button, .screen-in .fellowship figure, .screen-in .pres { animation: itemIn .45s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.25s + var(--i, 0) * 35ms); }
+.screen-in .photo-big, .screen-in .photo-empty { animation: popIn .7s .2s cubic-bezier(.2,1.3,.4,1) both; }
+@keyframes blockIn { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
+@keyframes itemIn { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: none; } }
+@keyframes popIn { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: none; } }
+
+/* Boutons : léger soulèvement au survol, enfoncement au toucher */
+button, .btn { transition: transform .15s ease, box-shadow .2s ease, filter .2s ease, background .2s ease, opacity .2s ease; }
+@media (hover: hover) { button:not(:disabled):hover, .btn:hover { transform: translateY(-1px); filter: brightness(1.06); } }
+button:not(:disabled):active { transform: translateY(2px) scale(.98); }
+
+/* Questions : la ligne qu'on vient de remplir brille un instant */
+.q { transition: transform .2s ease, box-shadow .25s ease; }
+.q.just { animation: justVoted 1.4s ease-out; }
+.q.just .pick { animation: popIn .6s cubic-bezier(.2,1.3,.4,1); }
+@keyframes justVoted { 0% { box-shadow: 0 0 0 0 rgba(243,207,114,.9), 0 4px 14px rgba(0,0,0,.4); } 40% { box-shadow: 0 0 0 6px rgba(243,207,114,.5), 0 0 30px rgba(243,207,114,.6); } 100% { box-shadow: 0 4px 14px rgba(0,0,0,.4); } }
+.bar span { transition: width .6s cubic-bezier(.2,.8,.2,1); }
+
+/* Choix d'une personne : le panneau monte, les portraits apparaissent en cascade */
+.overlay.opening { animation: ovIn .35s ease-out both; }
+.overlay.opening .qtitle { animation: blockIn .5s .05s cubic-bezier(.2,.8,.2,1) both; }
+.overlay.opening .person { animation: itemIn .4s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(.12s + var(--i, 0) * 30ms); }
+.overlay.opening + .sticky-bar, .overlay.opening .sticky-bar { animation: barIn .4s .15s ease-out both; }
+.overlay.closing { animation: ovOut .26s ease-in both; }
+@keyframes ovIn { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+@keyframes ovOut { to { opacity: 0; transform: translateY(24px); } }
+@keyframes barIn { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+.person { transition: transform .2s ease, border-color .25s ease, background .25s ease, box-shadow .3s ease; }
+.person img, .person .avatar { transition: border-color .25s ease, transform .3s cubic-bezier(.2,1.3,.4,1); }
+.person.sel { transform: scale(1.03); }
+.person.sel img, .person.sel .avatar { transform: scale(1.04); }
+
+/* Petits messages : glissent depuis le bas */
+.toast { animation: toastIn .35s cubic-bezier(.2,.8,.2,1) both, toastOut .4s 2s ease-in forwards; }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 20px); } to { opacity: 1; transform: translate(-50%, 0); } }
+@keyframes toastOut { to { opacity: 0; transform: translate(-50%, 10px); } }
+
+/* Admin : changement d'onglet en fondu */
+.tab-anim { animation: blockIn .45s cubic-bezier(.2,.8,.2,1) both; }
+
+@media (prefers-reduced-motion: reduce) { .screen-in *, .overlay *, .q.just, .toast, .tab-anim { animation: none !important; } }
+
+/* Arrivée douce de chaque page */
+body { animation: pageIn .6s ease both; }
+@keyframes pageIn { from { opacity: 0; } to { opacity: 1; } }
