@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Le Conseil — Admin</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="ring" aria-hidden="true"></div>
+  <h1>Le Conseil</h1>
+  <p class="sub">L'espace de l'organisateur</p>
+  <main id="app" class="admin-grid"><p class="hint">Chargement…</p></main>
+</div>
+
+<script>
+const DEFAULT_QUESTIONS = [
+  'Qui mange le plus ?',
+  'Qui serait le premier à succomber au pouvoir de l\'Anneau ?',
+  'Qui se perdrait en allant au Mordor ?',
+  'Qui dort le plus ?',
+  'Qui est le plus râleur, digne d\'un nain ?',
+  'Qui a l\'âme d\'un Hobbit casanier ?',
+  'Qui ferait le meilleur roi ou la meilleure reine ?',
+  'Qui est toujours en retard, mais prétend arriver pile à l\'heure comme un magicien ?',
+  'Qui boit le plus à la taverne ?',
+  'Qui garderait un secret jusqu\'au bout ?',
+  'Qui parle le plus ?',
+  'Qui serait le meilleur archer ?',
+  'Qui partirait à l\'aventure sur un coup de tête ?',
+  'Qui prendrait un second petit-déjeuner sans hésiter ?',
+  'Qui est le plus sage de la Communauté ?',
+  'Qui pleure devant les films ?',
+  'Qui a le pire sens de l\'orientation ?',
+  'Qui organiserait la meilleure fête de la Comté ?',
+  'Qui survivrait le plus longtemps seul en Terre du Milieu ?',
+  'Qui parle tout seul, comme Gollum ?',
+];
+
+const $app = document.getElementById('app');
+let uid = null, config = {}, playersObj = {}, questionsObj = {}, votes = {};
+let confirming = null, tab = 'questions';
+const players = () => sorted(playersObj);
+const questions = () => sorted(questionsObj);
+
+authReady.then(async (u) => {
+  uid = u;
+  const isAdmin = (await db.ref('admins/' + uid).get().catch(() => null))?.exists();
+  if (isAdmin) return start();
+  const fromHash = decodeURIComponent(location.hash.slice(1));
+  if (fromHash && await login(fromHash)) return start();
+  renderLogin();
+}).catch(() => showFatal($app, 'Impossible de joindre Firebase. Vérifie la connexion et la configuration.'));
+
+// Le premier code saisi devient le code admin ; ensuite il faut le même.
+async function login(code) {
+  try { await db.ref('admins/' + uid).set(code); return true; } catch {}
+  try { await db.ref('adminSecret').set(code); await db.ref('admins/' + uid).set(code); return true; } catch {}
+  return false;
+}
+function renderLogin(msg) {
+  $app.innerHTML = `<section class="scroll"><h2>Code administrateur</h2>
+    <p class="muted">La toute première fois, le code que tu tapes devient ton code admin (4 caractères minimum). Note-le bien.</p>
+    <form id="f" class="row"><input id="k" type="text" class="grow" autocomplete="off" minlength="4" placeholder="Ton code secret"><button>Entrer</button></form>
+    ${msg ? `<p style="color:var(--ember)">${esc(msg)}</p>` : ''}</section>`;
+  document.getElementById('f').onsubmit = async (e) => {
+    e.preventDefault();
+    const code = document.getElementById('k').value.trim();
+    if (code.length < 4) return renderLogin('Le code doit faire au moins 4 caractères.');
+    if (await login(code)) start(); else renderLogin('Code incorrect.');
+  };
+}
+
+function start() {
+  db.ref('config').on('value', async (s) => {
+    config = s.val() || {};
+    if (!config.seeded) {
+      const up = { 'config/seeded': true };
+      DEFAULT_QUESTIONS.forEach((t, i) => { up['questions/' + db.ref().push().key] = { text: t, order: i }; });
+      await db.ref().update(up);
+    }
+    draw();
+  });
+  db.ref('players').on('value', (s) => { playersObj = s.val() || {}; draw(); });
+  db.ref('questions').on('value', (s) => { questionsObj = s.val() || {}; draw(); });
+  db.ref('votes').on('value', (s) => { votes = s.val() || {}; draw(); });
+}
+
+function draw() {
+  const a = document.activeElement;
+  if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA') && $app.contains(a)) return; // ne pas gêner la saisie
+  render();
+}
+async function run(promise, okMsg) {
+  try { await promise; if (okMsg) toast(okMsg); } catch (e) { console.error(e); toast('Échec de l\'enregistrement.', true); }
+}
+
+function render() {
+  const ps = players(), qs = questions();
+  const joined = ps.filter((p) => p.claimedBy);
+  const guestUrl = location.href.replace(/[#?].*$/, '').replace(/admin(\.html)?$/, '');
+  const confirmBtn = (id, label, fn, cls = 'danger') => confirming === id
+    ? `<button class="small danger" data-confirm="${esc(id)}">Confirmer</button><button class="small ghost" data-cancel>Annuler</button>`
+    : `<button class="small ${cls}" data-ask="${esc(id)}">${label}</button>`;
+  const answered = (pid) => qs.filter((q) => votes[pid] && votes[pid][q.id]).length;
+  const finished = joined.filter((p) => qs.length && answered(p.id) === qs.length);
+
+  $app.innerHTML = `
+  <section class="scroll">
+    <div class="switch">
+      <div><h2>Les questions</h2>
+        <div class="big-state ${config.open ? 'on' : 'off'}">${config.open ? 'Ouvertes : tout le monde les voit' : 'Fermées : les invités attendent'}</div></div>
+      <button id="toggleOpen" class="${config.open ? 'ghost' : ''}">${config.open ? 'Fermer l\'accès' : 'Ouvrir les questions'}</button>
+    </div>
+    <p class="muted" style="margin:12px 0 0">${joined.length} invité${joined.length > 1 ? 's' : ''} connecté${joined.length > 1 ? 's' : ''} · ${finished.length} ${finished.length > 1 ? 'ont' : 'a'} répondu à tout</p>
+  </section>
+
+  <section class="scroll links">
+    <h2>Lien pour les invités</h2>
+    <code>${esc(guestUrl)}</code>
+    <div id="qr" style="background:#fff;padding:10px;width:max-content;margin:10px 0;border-radius:4px"></div>
+    <p class="muted" style="font-size:.9rem;margin:0">Ne partage pas l'adresse de cette page admin.</p>
+  </section>
+
+  <div class="row" role="tablist">
+    ${[['questions', 'Questions'], ['players', 'Invités'], ['results', 'Résultats']].map(([k, l]) => `<button class="${tab === k ? '' : 'ghost'}" style="${tab === k ? '' : 'color:var(--parchment);box-shadow:inset 0 0 0 2px var(--parchment-2)'}" data-tab="${k}">${l}</button>`).join('')}
+  </div>
+
+  ${tab === 'players' ? `
+  <section class="scroll">
+    <h2>La Communauté (${ps.length})</h2>
+    <form id="addP" class="row" style="margin-top:10px"><textarea id="names" class="grow" rows="2" placeholder="Prénoms, séparés par des virgules ou un par ligne"></textarea><button>Ajouter</button></form>
+    <div class="list">${ps.map((p) => `
+      <div class="item">
+        ${avatar(p)}
+        <input type="text" class="grow" id="pn-${esc(p.id)}" value="${esc(p.name)}" data-rename="${esc(p.id)}">
+        <span class="status ${p.claimedBy ? 'on' : 'off'}">${p.claimedBy ? (p.photo ? `${answered(p.id)}/${qs.length} RÉPONSES` : 'SANS PHOTO') : 'PAS ENCORE LÀ'}</span>
+        ${p.claimedBy ? confirmBtn('rel:' + p.id, 'Libérer', null, 'ghost') : ''}
+        ${confirmBtn('del:' + p.id, 'Supprimer')}
+      </div>`).join('') || '<p class="muted">Ajoute les prénoms de tes invités ci-dessus.</p>'}</div>
+    <p class="muted" style="font-size:.9rem;margin-top:10px">« Libérer » efface la photo et les réponses de ce prénom et le rend à nouveau choisissable (si quelqu'un s'est trompé ou a changé de téléphone).</p>
+  </section>` : ''}
+
+  ${tab === 'questions' ? `
+  <section class="scroll">
+    <h2>Questions (${qs.length})</h2>
+    <div class="list">${qs.map((q, i) => `
+      <div class="item">
+        <span style="font-family:var(--display);width:1.8rem;text-align:center">${i + 1}</span>
+        <input type="text" class="grow" id="qt-${esc(q.id)}" value="${esc(q.text)}" data-edit="${esc(q.id)}">
+        <button class="small ghost" data-move="${i}" data-dir="-1" ${i === 0 ? 'disabled' : ''} aria-label="Monter">▲</button>
+        <button class="small ghost" data-move="${i}" data-dir="1" ${i === qs.length - 1 ? 'disabled' : ''} aria-label="Descendre">▼</button>
+        ${confirmBtn('dq:' + q.id, 'Supprimer')}
+      </div>`).join('')}</div>
+    <form id="addQ" class="row" style="margin-top:12px"><input id="newQ" type="text" class="grow" placeholder="Nouvelle question, ex. Qui chante le plus faux ?"><button>Ajouter</button></form>
+    <p class="muted" style="font-size:.9rem;margin-top:10px">Modifie une question directement dans sa case : elle est enregistrée quand tu quittes la case.</p>
+  </section>` : ''}
+
+  ${tab === 'results' ? renderResults(ps, qs, confirmBtn) : ''}`;
+
+  const qr = document.getElementById('qr');
+  if (window.QRCode) new QRCode(qr, { text: guestUrl, width: 160, height: 160 }); else qr.hidden = true;
+  bind(ps, qs);
+}
+
+function renderResults(ps, qs, confirmBtn) {
+  const byId = playersObj;
+  const voters = ps.filter((p) => votes[p.id]);
+  const perQuestion = qs.map((q, i) => {
+    const tally = {};
+    for (const v of voters) { const t = votes[v.id][q.id]; if (t && byId[t]) tally[t] = (tally[t] || 0) + 1; }
+    const rank = Object.entries(tally).sort((a, b) => b[1] - a[1]);
+    const total = rank.reduce((s, [, n]) => s + n, 0);
+    const top = rank.length ? rank[0][1] : 0;
+    return `<div class="item" style="flex-direction:column;align-items:stretch;gap:8px">
+      <strong>${i + 1}. ${esc(q.text)} <span class="muted" style="font-weight:400">(${total} vote${total > 1 ? 's' : ''})</span></strong>
+      ${rank.length ? `<ol class="rank">${rank.map(([id, n]) => `
+        <li class="${n === top ? 'win' : ''}">${avatar(byId[id])}<span class="grow">${esc(byId[id].name)}${n === top ? ' <span class="crown">★</span>' : ''}</span>
+        <span class="bar small"><span style="width:${(n / top) * 100}%"></span></span><b>${n}</b></li>`).join('')}</ol>` : '<span class="muted">Aucun vote</span>'}
+    </div>`;
+  }).join('');
+  const perPerson = voters.map((v) => `
+    <details class="item" style="flex-direction:column;align-items:stretch">
+      <summary class="row" style="display:flex">${avatar(v)} <span class="grow">${esc(v.name)}</span><span class="muted">${qs.filter((q) => votes[v.id][q.id]).length}/${qs.length}</span></summary>
+      <ol style="margin:8px 0 0;padding-left:1.4rem;font-size:.95rem">${qs.map((q) => {
+        const t = byId[votes[v.id][q.id]];
+        return `<li>${esc(q.text)} → <b>${t ? esc(t.name) : '<span class="muted">pas répondu</span>'}</b></li>`;
+      }).join('')}</ol>
+    </details>`).join('');
+  return `
+  <section class="scroll">
+    <h2>Classement par question</h2>
+    <div class="list">${perQuestion || '<p class="muted">Pas encore de questions.</p>'}</div>
+  </section>
+  <section class="scroll">
+    <h2>Les réponses de chacun</h2>
+    <div class="list">${perPerson || '<p class="muted">Personne n\'a encore voté.</p>'}</div>
+  </section>
+  <section class="scroll"><div class="switch"><span class="muted">Pour refaire une partie</span>${confirmBtn('reset', 'Effacer tous les votes')}</div></section>`;
+}
+
+function bind(ps, qs) {
+  const on = (sel, ev, fn) => $app.querySelectorAll(sel).forEach((el) => el.addEventListener(ev, (e) => fn(el, e)));
+  document.getElementById('toggleOpen').onclick = () => run(db.ref('config/open').set(!config.open));
+  on('[data-tab]', 'click', (el) => { tab = el.dataset.tab; confirming = null; render(); });
+  on('#addP', 'submit', (el, e) => {
+    e.preventDefault();
+    const names = document.getElementById('names').value.split(/[\n,]/).map((s) => s.trim()).filter(Boolean)
+      .filter((n) => !ps.some((p) => p.name.toLowerCase() === n.toLowerCase()));
+    if (!names.length) return;
+    const up = {}; let o = ps.length ? Math.max(...ps.map((p) => p.order || 0)) + 1 : 0;
+    names.forEach((n) => { up['players/' + db.ref().push().key] = { name: n.slice(0, 40), order: o++ }; });
+    document.getElementById('names').value = '';
+    document.activeElement.blur();
+    run(db.ref().update(up), 'Ajouté');
+  });
+  on('#addQ', 'submit', (el, e) => {
+    e.preventDefault();
+    const t = document.getElementById('newQ').value.trim();
+    if (!t) return;
+    const o = qs.length ? Math.max(...qs.map((q) => q.order || 0)) + 1 : 0;
+    document.getElementById('newQ').value = '';
+    document.activeElement.blur();
+    run(db.ref('questions').push({ text: t.slice(0, 200), order: o }), 'Question ajoutée');
+  });
+  on('[data-rename]', 'change', (el) => el.value.trim() && run(db.ref(`players/${el.dataset.rename}/name`).set(el.value.trim().slice(0, 40)), 'Prénom modifié'));
+  on('[data-edit]', 'change', (el) => el.value.trim() && run(db.ref(`questions/${el.dataset.edit}/text`).set(el.value.trim().slice(0, 200)), 'Question enregistrée'));
+  on('input[type=text]', 'keydown', (el, e) => { if (e.key === 'Enter' && (el.dataset.edit || el.dataset.rename)) el.blur(); });
+  on('input[type=text]', 'blur', () => setTimeout(draw, 50));
+  on('[data-move]', 'click', (el) => {
+    const i = +el.dataset.move, j = i + +el.dataset.dir;
+    const up = {}; qs.forEach((q, k) => { up[`questions/${q.id}/order`] = k; });
+    up[`questions/${qs[i].id}/order`] = j; up[`questions/${qs[j].id}/order`] = i;
+    run(db.ref().update(up));
+  });
+  on('[data-ask]', 'click', (el) => { confirming = el.dataset.ask; render(); });
+  on('[data-cancel]', 'click', () => { confirming = null; render(); });
+  on('[data-confirm]', 'click', (el) => {
+    const [kind, id] = el.dataset.confirm.split(':');
+    confirming = null;
+    const up = {};
+    if (kind === 'rel') { up[`players/${id}/claimedBy`] = null; up[`players/${id}/photo`] = null; up[`votes/${id}`] = null; }
+    if (kind === 'del') {
+      up[`players/${id}`] = null; up[`votes/${id}`] = null;
+      for (const [v, ans] of Object.entries(votes)) for (const [q, t] of Object.entries(ans)) if (t === id && v !== id) up[`votes/${v}/${q}`] = null;
+    }
+    if (kind === 'dq') { up[`questions/${id}`] = null; for (const v of Object.keys(votes)) up[`votes/${v}/${id}`] = null; }
+    if (kind === 'reset') up['votes'] = null;
+    run(db.ref().update(up), 'Fait');
+  });
+}
+</script>
+</body>
+</html>

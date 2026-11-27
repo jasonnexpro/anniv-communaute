@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>La Communauté de l'Anniv'</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=EB+Garamond:ital,wght@0,400;0,500;1,400&display=swap">
+<link rel="stylesheet" href="style.css">
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="config.js"></script>
+<script src="common.js"></script>
+</head>
+<body>
+<div class="wrap">
+  <div class="ring" aria-hidden="true"></div>
+  <h1>La Communauté de l'Anniv'</h1>
+  <main id="app" class="wrap"><p class="hint">Chargement…</p></main>
+</div>
+<div id="overlay" class="overlay" hidden></div>
+
+<script>
+const $app = document.getElementById('app');
+const $ov = document.getElementById('overlay');
+let uid = null;
+let config = null, playersObj = null, questions = [], myVotes = {};
+let photoDraft = null, retakePhoto = false, picking = null, screen = null;
+let qRef = null, vRef = null, vPid = null;
+
+const players = () => sorted(playersObj);
+const me = () => players().find((p) => p.claimedBy === uid) || null;
+
+authReady.then((u) => {
+  uid = u;
+  db.ref('config').on('value', (s) => { config = s.val() || {}; syncQuestions(); render(true); }, fail);
+  db.ref('players').on('value', (s) => { playersObj = s.val() || {}; syncVotes(); render(true); }, fail);
+}).catch(fail);
+
+function fail(e) { console.error(e); showFatal($app, 'Impossible de joindre la base de données. Vérifie ta connexion puis recharge la page.'); }
+
+// La liste des questions n'est lisible qu'une fois ouverte par l'admin.
+function syncQuestions() {
+  if (config.open && !qRef) {
+    qRef = db.ref('questions');
+    qRef.on('value', (s) => { questions = sorted(s.val()); render(true); }, () => { qRef = null; });
+  } else if (!config.open && qRef) { qRef.off(); qRef = null; questions = []; }
+}
+function syncVotes() {
+  const m = me();
+  const pid = m ? m.id : null;
+  if (pid === vPid) return;
+  if (vRef) vRef.off();
+  vRef = null; vPid = pid; myVotes = {};
+  if (pid) { vRef = db.ref('votes/' + pid); vRef.on('value', (s) => { myVotes = s.val() || {}; render(true); }, () => {}); }
+}
+
+function render(fromUpdate) {
+  if (!config || !playersObj) return;
+  const m = me();
+  const next = !m ? 'who' : (!m.photo || retakePhoto) ? 'photo' : !config.open ? 'wait' : 'questions';
+  if (fromUpdate && next === 'photo' && screen === 'photo') return; // ne pas perdre la photo en cours
+  screen = next;
+  if (next !== 'questions' && picking) closePickerSilently();
+  if (next === 'who') return renderWho();
+  if (next === 'photo') return renderPhoto(m);
+  if (next === 'wait') return renderWait(m);
+  if (picking && !questions.some((q) => q.id === picking.questionId)) closePickerSilently();
+  renderQuestions(m);
+  if (picking && !fromUpdate) renderPicker(m);
+}
+
+// ---------- 1. Qui es-tu ? ----------
+function renderWho() {
+  const ps = players();
+  if (!ps.length) {
+    $app.innerHTML = `<section class="scroll"><h2>Qui es-tu, voyageur ?</h2><p class="muted">L'organisateur n'a pas encore inscrit les membres de la Communauté. Patiente un instant…</p></section>`;
+    return;
+  }
+  $app.innerHTML = `
+    <p class="sub">Un banquet se prépare à la Comté. Avant d'entrer, dis-nous ton nom.</p>
+    <section class="scroll">
+      <h2>Qui es-tu ?</h2>
+      <p class="muted">Touche ton prénom.</p>
+      <div class="names">${ps.map((p) =>
+        `<button data-id="${esc(p.id)}" class="${p.claimedBy ? 'taken' : ''}" ${p.claimedBy ? 'disabled' : ''}>${esc(p.name)}</button>`).join('')}
+      </div>
+    </section>
+    <p class="hint">Ton nom est barré ? Demande à l'organisateur de le libérer.</p>`;
+  $app.querySelectorAll('.names button:not([disabled])').forEach((b) => b.onclick = async () => {
+    b.disabled = true;
+    try {
+      const r = await db.ref(`players/${b.dataset.id}/claimedBy`).transaction((cur) => cur ? undefined : uid);
+      if (!r.committed) toast('Quelqu\'un vient de choisir ce nom.', true);
+    } catch (e) { toast('Ce nom est déjà pris.', true); }
+  });
+}
+
+// ---------- 2. Photo ----------
+function renderPhoto(m) {
+  $app.innerHTML = `
+    <section class="scroll" style="text-align:center;display:flex;flex-direction:column;gap:14px">
+      <h2>Bienvenue, ${esc(m.name)} !</h2>
+      <p class="muted" style="margin:0">Prends-toi en photo : c'est ton visage que les autres verront quand ils voteront.</p>
+      ${photoDraft ? `<img class="photo-big" src="${photoDraft}" alt="Ta photo">` : (safePhoto(m) && retakePhoto ? avatar(m, 'photo-big') : `<div class="photo-empty">${initial(m.name)}</div>`)}
+      <input id="cam" type="file" accept="image/*" capture="user" hidden>
+      <div class="actions">
+        <button id="shoot" class="${photoDraft ? 'ghost' : ''}">${photoDraft ? 'Reprendre' : 'Prendre ma photo'}</button>
+        ${photoDraft ? `<button id="send">Valider cette photo</button>` : ''}
+        ${retakePhoto && !photoDraft ? `<button id="cancel" class="ghost">Garder l'ancienne</button>` : ''}
+      </div>
+    </section>
+    <p class="hint">Pas toi ? Demande à l'organisateur de libérer « ${esc(m.name)} ».</p>`;
+  const cam = document.getElementById('cam');
+  document.getElementById('shoot').onclick = () => cam.click();
+  cam.onchange = async () => {
+    const f = cam.files && cam.files[0];
+    if (!f) return;
+    try { photoDraft = await squareJpeg(f, 320); renderPhoto(m); }
+    catch { toast('Cette image ne passe pas, réessaie.', true); }
+  };
+  const send = document.getElementById('send');
+  if (send) send.onclick = async () => {
+    send.disabled = true; send.textContent = 'Envoi…';
+    try {
+      await db.ref(`players/${m.id}/photo`).set(photoDraft);
+      photoDraft = null; retakePhoto = false; screen = null; toast('Photo enregistrée'); render();
+    } catch (e) { toast('L\'envoi a échoué, réessaie.', true); send.disabled = false; send.textContent = 'Valider cette photo'; }
+  };
+  const cancel = document.getElementById('cancel');
+  if (cancel) cancel.onclick = () => { retakePhoto = false; screen = null; render(); };
+}
+
+// ---------- 3. Attente ----------
+function renderWait(m) {
+  const ps = players();
+  const joined = ps.filter((p) => p.claimedBy);
+  $app.innerHTML = `
+    <section class="scroll wait">
+      ${avatar(m, 'photo-big')}
+      <h2>Tu fais partie de la Communauté, ${esc(m.name)}</h2>
+      <p class="muted" style="margin:0">Les questions apparaîtront ici dès que l'organisateur ouvrira les portes. Garde cette page ouverte.</p>
+      <button class="ghost small" id="retake">Changer ma photo</button>
+    </section>
+    <section class="wait">
+      <h2>${joined.length} membre${joined.length > 1 ? 's' : ''} présent${joined.length > 1 ? 's' : ''} sur ${ps.length}</h2>
+      <div class="fellowship">${joined.map((p) => `<figure>${avatar(p)}${esc(p.name)}</figure>`).join('')}</div>
+    </section>`;
+  document.getElementById('retake').onclick = () => { retakePhoto = true; render(); };
+}
+
+// ---------- 4. Questions ----------
+function renderQuestions(m) {
+  const byId = playersObj;
+  const done = questions.filter((q) => myVotes[q.id]).length;
+  const n = questions.length;
+  $app.innerHTML = `
+    <p class="sub">Les portes sont ouvertes. Pour chaque question, désigne qui tu crois que c'est.</p>
+    <div class="progress">${done} / ${n} réponses</div>
+    <div class="bar"><span style="width:${n ? (done / n) * 100 : 0}%"></span></div>
+    ${done === n && n ? `<section class="scroll" style="text-align:center"><h2>Quête accomplie !</h2><p class="muted" style="margin:6px 0 0">Tu as répondu à tout. Tu peux encore changer d'avis en touchant une question. Les résultats seront annoncés par l'organisateur.</p></section>` : ''}
+    <div class="qlist">${questions.map((q, i) => {
+      const pick = myVotes[q.id] && byId[myVotes[q.id]];
+      return `<button class="q ${pick ? 'done' : ''}" data-id="${esc(q.id)}">
+        <span class="num">${i + 1}</span>
+        <span>${esc(q.text)}</span>
+        ${pick ? avatar(pick, 'pick') : '<span class="todo">À FAIRE</span>'}
+      </button>`;
+    }).join('')}</div>`;
+  $app.querySelectorAll('.q').forEach((b) => b.onclick = () => {
+    picking = { questionId: b.dataset.id, selected: myVotes[b.dataset.id] || null };
+    renderPicker(m);
+  });
+}
+
+function renderPicker(m) {
+  const q = questions.find((x) => x.id === picking.questionId);
+  if (!q) { closePickerSilently(); return; }
+  const idx = questions.indexOf(q);
+  const list = players();
+  $ov.hidden = false;
+  document.body.style.overflow = 'hidden';
+  $ov.innerHTML = `
+    <div class="wrap">
+      <p class="hint">Question ${idx + 1} sur ${questions.length}</p>
+      <div class="qtitle">${esc(q.text)}</div>
+      <div class="people">${list.map((p) => `
+        <button class="person ${picking.selected === p.id ? 'sel' : ''}" data-id="${esc(p.id)}">
+          ${avatar(p)}
+          <span>${esc(p.name)}${p.id === m.id ? ' (toi)' : ''}</span>
+        </button>`).join('')}
+      </div>
+    </div>
+    <div class="sticky-bar">
+      <button class="ghost" id="back" style="color:var(--parchment);box-shadow:inset 0 0 0 2px var(--parchment-2)">Retour</button>
+      <button id="ok" ${picking.selected ? '' : 'disabled'}>Valider</button>
+    </div>`;
+  $ov.querySelectorAll('.person').forEach((b) => b.onclick = () => { picking.selected = b.dataset.id; renderPicker(m); });
+  document.getElementById('back').onclick = () => { closePickerSilently(); render(); };
+  document.getElementById('ok').onclick = async (e) => {
+    e.target.disabled = true;
+    try {
+      await db.ref(`votes/${m.id}/${q.id}`).set(picking.selected);
+      myVotes[q.id] = picking.selected;
+      toast('Réponse enregistrée');
+      const next = questions.find((x, i) => i > idx && !myVotes[x.id]) || questions.find((x) => !myVotes[x.id]);
+      if (next) { picking = { questionId: next.id, selected: null }; renderPicker(m); $ov.scrollTop = 0; }
+      else { closePickerSilently(); render(); }
+    } catch (err) { toast('Le vote n\'est pas passé, réessaie.', true); e.target.disabled = false; }
+  };
+}
+function closePickerSilently() { picking = null; $ov.hidden = true; $ov.innerHTML = ''; document.body.style.overflow = ''; }
+</script>
+</body>
+</html>
